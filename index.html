@@ -174,6 +174,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--amber);outline:none}
 .pick img{width:100%;height:100%;object-fit:cover;display:block}
 .mres{margin-top:12px;display:grid;gap:10px}
 .mres b{font-size:1.6rem}
+.aibox{margin:6px 0 4px}.aibox .btn{width:100%}.aibox .hint{margin:8px 2px 0}
 @media (max-height:640px){.big{gap:10px}.cbtn{min-height:78px}.cbtn .ic{width:54px;height:54px}.brand{font-size:1.8rem}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01s!important;transition-delay:0s!important}}
 </style>
@@ -267,7 +268,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--amber);outline:none}
       <input id="cam" type="file" accept="image/*" capture="environment" hidden>
       <input id="gal" type="file" accept="image/*" multiple hidden>
       <div class="thumbs" id="thumbs"></div>
-      <div class="ai">L'analisi automatica della foto (diametro e condizioni) arriva nel prossimo passo. Per ora inserisci i dati qui sotto a mano.</div>
+      <div class="aibox"><button class="btn" id="ai-btn" type="button"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/></svg>Analizza la foto del sifone con IA</button><p class="hint" id="ai-s">Scatta la foto del sifone: l'IA stima diametro, materiale, condizioni e anomalie.</p></div>
 
       <div class="sec">Tubazione</div>
       <div class="fld"><span class="lbl">Diametro (mm)</span>
@@ -328,6 +329,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--amber);outline:none}
     <div class="scroll">
       <p style="margin-top:0;color:var(--muted)">Tutto resta su questo telefono finché non lo invii tu. Premi il pulsante per preparare un unico file con la tabella dei censimenti e tutte le foto, poi scegli dove mandarlo (WhatsApp, email, Drive).</p>
       <dl class="kv" style="margin:18px 0"><dt>Censimenti</dt><dd id="i-c">0</dd><dt>Foto</dt><dd id="i-f">0</dd><dt>Spazio foto</dt><dd id="i-s">0 MB</dd></dl>
+      <div class="sec" style="margin-top:22px">Analisi foto con IA</div>
+      <div class="fld"><label for="ai-url">Indirizzo del servizio IA</label><input id="ai-url" type="url" inputmode="url" placeholder="https://…workers.dev" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+      <button class="btn" id="ai-save" type="button">Salva indirizzo</button>
       <p class="ai" id="i-m">I dati sono salvati solo in questa app. Se cancelli i dati del browser o disinstalli l'app, si perdono: esporta spesso.</p>
     </div>
     <div class="foot"><button class="btn p" id="exp" type="button">Prepara e invia</button></div>
@@ -470,6 +474,41 @@ $('#enter').addEventListener('click',enter);
 $('#skip').addEventListener('click',finish);
 try{if(sessionStorage.getItem('open')){entering=true;app.classList.add('skip','open');go('home')}}catch(e){}
 
+
+/* ---------- Analisi IA della foto ---------- */
+function aiUrl(){try{return localStorage.getItem('aiurl')||''}catch(e){return ''}}
+$('#ai-url').value=aiUrl();
+$('#ai-save').addEventListener('click',function(){var v=$('#ai-url').value.trim();try{localStorage.setItem('aiurl',v)}catch(e){}toast(v?'Indirizzo salvato':'Indirizzo rimosso')});
+function aiStatus(t){$('#ai-s').textContent=t}
+function toJpegData(blob,max){return new Promise(function(res,rej){var u=URL.createObjectURL(blob),im=new Image();im.onload=function(){var k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.82))};im.onerror=function(){rej(new Error('img'))};im.src=u})}
+var aiBusy=false;
+function aiApply(r){
+  var done=[];
+  if(r.diametro_mm&&r.diametro_mm>0){setDia(r.diametro_mm,'ia');done.push('diametro '+Math.round(r.diametro_mm)+' mm')}
+  if(r.materiale){var o=[].slice.call($('#f-mat').options).filter(function(x){return x.text.toLowerCase()===String(r.materiale).toLowerCase()})[0];if(o){$('#f-mat').value=o.value;done.push(o.text)}}
+  var c=$('#cond input[value="'+r.condizione+'"]');if(c){c.checked=true;done.push('condizioni '+r.condizione)}
+  (r.anomalie||[]).forEach(function(a){var x=[].slice.call($$('#anom input')).filter(function(i){return i.value.toLowerCase()===String(a).toLowerCase()})[0];if(x){x.checked=true}});
+  if(r.note){var n=$('#f-note'),t='IA: '+r.note;if(n.value.indexOf(t)<0)n.value=(n.value?n.value+'\n':'')+t}
+  return done;
+}
+function aiRun(){
+  if(aiBusy)return;
+  var url=aiUrl();
+  var p=draft.filter(function(x){return x.tipo==='sifone'})[0];
+  if(!p){aiStatus('Prima scatta o scegli la foto del sifone.');return}
+  if(!url){aiStatus('Manca l\'indirizzo del servizio IA: lo inserisci una volta in "Invia i dati".');return}
+  if(navigator.onLine===false){aiStatus('Senza internet l\'analisi non è possibile: compila a mano, oppure riprova più tardi.');return}
+  aiBusy=true;$('#ai-btn').disabled=true;aiStatus('Analizzo la foto…');
+  toJpegData(p.blob,1024).then(function(img){
+    return fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:img})})
+  }).then(function(r){if(!r.ok)throw new Error('http '+r.status);return r.json()}).then(function(r){
+    var d=aiApply(r);
+    aiStatus(d.length?'Stima IA: '+d.join(', ')+'. Controlla e correggi se serve.':'L\'IA non è riuscita a riconoscere la tubazione: compila a mano.');
+  }).catch(function(){aiStatus('Analisi non riuscita (rete o servizio). Compila a mano o riprova.')})
+  .then(function(){aiBusy=false;$('#ai-btn').disabled=false});
+}
+$('#ai-btn').addEventListener('click',aiRun);
+
 /* ---------- Home ---------- */
 function refreshHome(){
   Promise.all([allCens(),allFoto()]).then(function(r){
@@ -493,7 +532,7 @@ function resetForm(){
   $('#form').reset();$('#dia-alt').hidden=true;
   $('#gps-s').textContent='Non ancora rilevata';
   $('#f-err').hidden=true;$('#thumbs').innerHTML='';
-  setSave(false);diaSrc='manuale';diaNote();
+  setSave(false);diaSrc='manuale';diaNote();try{aiStatus('Scatta la foto del sifone: l\'IA stima diametro, materiale, condizioni e anomalie.')}catch(e){}
   $('#form').scrollTop=0;locate();
   allCens().then(function(c){
     var set={};c.forEach(function(x){if(x.via)set[x.via]=1});
@@ -537,7 +576,7 @@ function addFiles(files,tipo,gal){
     return shrink(f).then(function(blob){
       var p={id:uuidSafe(),tipo:tipo,blob:blob,takenAt:(gal&&f.lastModified)?f.lastModified:Date.now(),
         lat:(!gal&&gps)?gps.lat:null,lng:(!gal&&gps)?gps.lng:null,url:URL.createObjectURL(blob)};
-      draft.push(p);drawThumbs();
+      draft.push(p);drawThumbs();if(tipo==='sifone'&&aiUrl()&&!aiBusy)setTimeout(aiRun,50);
     }).catch(function(){toast('Una foto non è stata letta')});
   })},Promise.resolve());
 }
