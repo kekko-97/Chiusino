@@ -402,7 +402,7 @@ function drawImpAt(m,qx,qz,sel,ghost){
   if(!P(qx,0,qz))return null;var cx=pj.x,cy=pj.y,r=(m.rot||0)*D2R,co=Math.cos(r),si=Math.sin(r);
   if(!P(qx+co,0,qz+si))return null;var ux=pj.x-cx,uy=pj.y-cy;
   if(!P(qx-si,0,qz+co))return null;var vx=pj.x-cx,vy=pj.y-cy,ppm=Math.hypot(ux,uy);if(!(ppm>0))return null;
-  var w=m.w,l=m.l,mn=Math.min(w,l),s=Math.max(1,22/(mn*ppm)),rad=Math.hypot(w,l)*.5*ppm*s;
+  var w=m.w,l=m.l,mn=Math.min(w,l),s=Math.max(20,Math.min(150,Math.max(w,l)*3.2))/(Math.max(w,l)*ppm),rad=Math.hypot(w,l)*.5*ppm*s;
   if(cx+rad<-10||cx-rad>W+10||cy+rad<-10||cy-rad>H+10)return null;
   var k=1/(ppm*s),hw=w/2,hl=l/2,big=mn*ppm*s>34,t=m.tipo;
   ctx.save();if(ghost)ctx.globalAlpha=.65;
@@ -452,6 +452,7 @@ function renderImp(m){
   var h='<button class="x" id="s-x" type="button" aria-label="Chiudi">✕</button><h2>'+esc(m.name)+'</h2><div class="sub">'+IMPN[m.tipo]+' · '+m.lat.toFixed(6)+', '+m.lon.toFixed(6)+'</div>';
   h+='<span class="lbl">Nome</span><input class="f" id="i-n" type="text" value="'+esc(m.name)+'">';
   h+='<span class="lbl">Tipo di impianto</span><select class="f" id="i-t"><option value="isf"'+(m.tipo==='isf'?' selected':'')+'>Sollevamento (ISF) all’aperto</option><option value="isfs"'+(m.tipo==='isfs'?' selected':'')+'>Sollevamento (ISF) interrato, con botola</option><option value="dep"'+(m.tipo==='dep'?' selected':'')+'>Depuratore / vasche</option></select>';
+  h+='<div class="info" style="margin-top:8px">Il simbolo resta della stessa grandezza a ogni zoom. Le misure qui sotto ne cambiano le proporzioni e la grandezza sulla mappa.</div>';
   h+=rg('i-w','Larghezza (m)',m.w,Math.max(60,Math.ceil(m.w*2)),.5)+rg('i-l','Lunghezza (m)',m.l,Math.max(100,Math.ceil(m.l*2)),.5);
   h+='<div class="row" style="margin-top:10px"><button class="btn" id="i-m" type="button">− 10%</button><button class="btn" id="i-p" type="button">+ 10%</button></div>';
   h+='<span class="lbl">Rotazione (°)</span><input class="f" id="i-r" type="range" min="0" max="355" step="5" value="'+(m.rot||0)+'">';
