@@ -80,7 +80,7 @@ body:not(.intro) .top,body:not(.intro) .fab,body:not(.intro) .attr{transition:op
   <div class="brand">Sottosuolo<small>Taranto</small></div>
   <button class="rb" id="b-loc" type="button" aria-label="La mia posizione"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
   <button class="rb on" id="b-names" type="button" aria-label="Nomi delle strade">Aa</button>
-  <button class="rb" id="b-tilt" type="button" aria-label="Vista 3D / dall'alto">3D</button>
+  
   <button class="rb" id="b-menu" type="button" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </div>
 <button class="fab" id="fab" type="button"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Disegna condotta</button>
@@ -118,7 +118,16 @@ var cond=[]; // {id,name,pts:[[lat,lon]],xz:[[x,z]],dia,mat,prof,note}
 var sel=null,drawing=null,loc=null,EX=15,showNames=true;
 try{var e0=+localStorage.getItem('ex');if(e0)EX=e0;showNames=localStorage.getItem('names')!=='0'}catch(e){}
 function mk(pts){return pts.map(function(p){return toXZ(p[0],p[1])})}
-function save(){kvSet('cond',cond.map(function(c){return {id:c.id,name:c.name,pts:c.pts,dia:c.dia,mat:c.mat,prof:c.prof,note:c.note}})).catch(function(){})}
+var loaded=false;
+function plain(){return cond.map(function(c){return {id:c.id,name:c.name,pts:c.pts,dia:c.dia,mat:c.mat,prof:c.prof,note:c.note}})}
+function save(){
+  if(!loaded)return;
+  var data=plain(),js=JSON.stringify(data);
+  try{localStorage.setItem('cond_v1',js);localStorage.setItem('cond_n',String(data.length))}catch(e){}
+  kvSet('cond',data).catch(function(){try{toast('Attenzione: salvataggio sul telefono non riuscito')}catch(e){}})
+}
+window.addEventListener('pagehide',function(){save()});
+document.addEventListener('visibilitychange',function(){if(document.hidden)save()});
 function byId(id){for(var i=0;i<cond.length;i++)if(cond[i].id===id)return cond[i];return null}
 function nextName(){var n=cond.length+1;while(cond.some(function(c){return c.name==='Condotta '+n}))n++;return 'Condotta '+n}
 function plen(xz){var L=0;for(var i=1;i<xz.length;i++)L+=Math.hypot(xz[i][0]-xz[i-1][0],xz[i][1]-xz[i-1][1]);return L}
@@ -171,20 +180,20 @@ function rayGround(sx,sy){
 /* ---------- mappa satellitare (tasselli) ---------- */
 var SAT='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 var NAM='https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}';
-var tiles={},tkeys=[];
+var tiles={},tkeys=[],tileDirty=false,lastTile=0;
 function getTile(layer,url,z,x,y,load){
   var k=layer+z+'/'+x+'/'+y,t=tiles[k];
   if(t)return t;
   if(!load)return null;
   t={img:new Image(),ok:false,fail:false,retry:false};
   t.img.crossOrigin='anonymous';
-  t.img.onload=function(){t.ok=true;tver++;dirty=true};
+  t.img.onload=function(){t.ok=true;tver++;tileDirty=true};
   t.img.onerror=function(){
-    if(!t.retry){t.retry=true;t.img=new Image();t.img.onload=function(){t.ok=true;tver++;dirty=true};t.img.onerror=function(){t.fail=true};t.img.src=url.replace('{z}',z).replace('{x}',x).replace('{y}',y)}
+    if(!t.retry){t.retry=true;t.img=new Image();t.img.onload=function(){t.ok=true;tver++;tileDirty=true};t.img.onerror=function(){t.fail=true};t.img.src=url.replace('{z}',z).replace('{x}',x).replace('{y}',y)}
     else t.fail=true};
   t.img.src=url.replace('{z}',z).replace('{x}',x).replace('{y}',y);
   tiles[k]=t;tkeys.push(k);
-  if(tkeys.length>420){for(var i=0;i<60;i++)delete tiles[tkeys[i]];tkeys.splice(0,60)}
+  if(tkeys.length>700){for(var i=0;i<100;i++)delete tiles[tkeys[i]];tkeys.splice(0,100)}
   return t;
 }
 function quad(img,sx,sy,sw,sh,c0,c1,c2){ // c0=alto-sx, c1=alto-dx, c2=basso-sx (schermo)
@@ -238,7 +247,7 @@ function drawLayer(layer,url,Z,alpha){
     if(t.ok){drawTileImg(t.img,0,0,256,256,Z,q[0],q[1],0,0,1,1);return}
     if(layer==='n')return;
     // mentre carica: usa un tassello più grande già pronto
-    for(var k=1;k<=3&&Z-k>=0;k++){
+    for(var k=1;k<=6&&Z-k>=0;k++){
       var pz=Z-k,px=Math.floor(q[0]/Math.pow(2,k)),py=Math.floor(q[1]/Math.pow(2,k)),pt=getTile(layer,url,pz,px,py,false);
       if(pt&&pt.ok){var s=Math.pow(2,k),u0=(q[0]/s-px),v0=(q[1]/s-py);
         drawTileImg(pt.img,0,0,256,256,pz,px,py,u0,v0,u0+1/s,v0+1/s);break}
@@ -249,7 +258,7 @@ function drawLayer(layer,url,Z,alpha){
 
 /* ---------- disegno ---------- */
 var scr={}; // polilinee a schermo per la selezione col dito
-function tilt(){return Math.max(0,Math.min(1,(1.5-cam.elev)/.5))}
+function tilt(){return 0}
 function polyScreen(xz,y){var out=[];for(var i=0;i<xz.length;i++){if(P(xz[i][0],y,xz[i][1]))out.push([pj.x,pj.y]);else out.push(null)}return out}
 function segOut(ax,ay,bx,by){return (ax<-60&&bx<-60)||(ax>W+60&&bx>W+60)||(ay<-60&&by<-60)||(ay>H+60&&by>H+60)}
 function strokePoly(pts,w,col){
@@ -353,6 +362,7 @@ function frame(t){
   requestAnimationFrame(frame);
   if(intro){cam.yaw+=(t-lastT)*.00004;dirty=true}lastT=t;
   var anim=cond.length>0&&cam.dist<14000;
+  if(tileDirty&&t-lastTile>140){tileDirty=false;lastTile=t;dirty=true}
   if(!dirty&&!anim)return;
   if(!dirty&&t-lastDraw<40)return;
   dirty=false;lastDraw=t;draw(t);
@@ -372,7 +382,7 @@ cv.addEventListener('pointerdown',function(e){
 });
 cv.addEventListener('pointermove',function(e){
   var p=ptrs[e.pointerId];if(!p)return;var dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;var a=plist();
-  if(rotMode&&a.length===1){cam.yaw+=dx*.005;cam.elev=Math.max(.35,Math.min(1.5708,cam.elev-dy*.004));moved=99;dirty=true;syncTilt();return}
+  if(rotMode&&a.length===1){cam.yaw+=dx*.005;moved=99;dirty=true;syncTilt();return}
   if(a.length===1){moved+=Math.abs(dx)+Math.abs(dy);if(moved<7)return;
     var s=cam.dist/B.F,sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw),k=s/Math.max(.3,Math.sin(cam.elev));
     cam.tx+=-cy*dx*s+(-sy)*dy*k;cam.tz+=sy*dx*s+(-cy)*dy*k;dirty=true}
@@ -478,9 +488,9 @@ $('#bn-ok').onclick=function(){
 };
 
 /* ---------- pulsanti ---------- */
-var tiltBtn=$('#b-tilt');
-function syncTilt(){var top=cam.elev>1.3;tiltBtn.textContent=top?'2D':'3D';tiltBtn.classList.toggle('on',!top)}
-tiltBtn.onclick=function(){
+function syncTilt(){}
+var tiltBtn={};
+tiltBtn.onclick=function(){return;
   var to=cam.elev>1.3?52*D2R:90*D2R,from=cam.elev,y0=cam.yaw,t0=performance.now();
   (function st(t){var k=Math.min(1,(t-t0)/500),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;cam.elev=from+(to-from)*e;dirty=true;if(k<1)requestAnimationFrame(st);else syncTilt()})(t0);
 };
@@ -554,9 +564,15 @@ function homeView(){
 }
 $('#enter').onclick=function(){enter(false)};
 /* ---------- avvio ---------- */
-kvGet('cond').then(function(L){cond=(L||[]).map(function(c){c.xz=mk(c.pts);return c});recompute();
+function lsLoad(){try{var a=JSON.parse(localStorage.getItem('cond_v1'));return Array.isArray(a)?a:null}catch(e){return null}}
+kvGet('cond').catch(function(){return null}).then(function(L){
+  var B2=lsLoad();if(!Array.isArray(L))L=null;
+  var use=(L&&B2)?(B2.length>L.length?B2:L):(L||B2||[]);
+  cond=use.map(function(c){c.xz=mk(c.pts);return c});recompute();loaded=true;
+  if(cond.length){toast(cond.length+(cond.length===1?' condotta salvata':' condotte salvate'));save()}
+  else{var n=0;try{n=+localStorage.getItem('cond_n')||0}catch(e){}if(n>0)toast('Attenzione: le condotte salvate non si trovano più')}
   try{if(sessionStorage.getItem('in')==='1')enter(true)}catch(e){}
-  dirty=true}).catch(function(){});
+  dirty=true});
 syncTilt();
 window.__t={cam:cam,get cond(){return cond},get sel(){return sel},P:P,setBasis:setBasis,rayGround:rayGround,tap:tap,startDraw:startDraw,flyTo:flyTo,touch:function(){dirty=true}};
 if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register('sw.js').catch(function(){});
