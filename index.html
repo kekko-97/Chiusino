@@ -119,7 +119,7 @@ var sel=null,drawing=null,loc=null,EX=15,showNames=true;
 try{var e0=+localStorage.getItem('ex');if(e0)EX=e0;showNames=localStorage.getItem('names')!=='0'}catch(e){}
 function mk(pts){return pts.map(function(p){return toXZ(p[0],p[1])})}
 var loaded=false;
-function plain(){return cond.map(function(c){return {id:c.id,name:c.name,pts:c.pts,dia:c.dia,mat:c.mat,prof:c.prof,note:c.note}})}
+function plain(){return cond.map(function(c){return {id:c.id,name:c.name,pts:c.pts,dia:c.dia,mat:c.mat,prof:c.prof,note:c.note,stato:c.stato||''}})}
 function save(){
   if(!loaded)return;
   var data=plain(),js=JSON.stringify(data);
@@ -268,24 +268,25 @@ function strokePoly(pts,w,col){
     if(pen)ctx.lineTo(p[0],p[1]);else ctx.moveTo(p[0],p[1]);pen=true}
   ctx.stroke();
 }
-function tube(pts,w,bright){
-  var a=bright?1.5:1;
-  strokePoly(pts,w*2.9,'rgba(10,70,150,'+Math.min(1,.34*a)+')');
-  strokePoly(pts,w*1.8,'rgba(30,140,225,'+Math.min(1,.5*a)+')');
-  strokePoly(pts,w*.9,'rgba(120,205,250,.6)');
+function tube(pts,w,bright,stato){
+  var a=bright?1.5:1,bad=stato==='Danneggiata'||stato==='Crollata'?1:(stato==='Ostruita'||stato==='Da verificare'?2:0);
+  var c1=bad===1?'200,50,50':bad===2?'230,150,40':'10,70,150',c2=bad===1?'240,90,80':bad===2?'250,185,70':'30,140,225',c3=bad===1?'255,170,160':bad===2?'255,225,160':'120,205,250';
+  strokePoly(pts,w*2.6,'rgba('+c1+','+Math.min(1,.34*a)+')');
+  strokePoly(pts,w*1.6,'rgba('+c2+','+Math.min(1,.55*a)+')');
+  strokePoly(pts,w*.8,'rgba('+c3+',.7)');
 }
 function arrows(pts,w,t,col){
   var seg=[],L=0;
   for(var i=1;i<pts.length;i++){var a=pts[i-1],b=pts[i];if(!a||!b)continue;var l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l>0){seg.push([a,b,l,L]);L+=l}}
   if(L<40)return;
-  var step=Math.max(54,Math.min(110,w*9)),off=(t*.045)%step,sz=Math.max(5,Math.min(11,w*1.1));
-  ctx.lineWidth=Math.max(2,w*.45);ctx.lineCap='round';ctx.lineJoin='round';
+  var step=Math.max(44,Math.min(90,w*14)),off=(t*.045)%step,sz=Math.max(4,Math.min(7,w*1.5));
+  ctx.lineCap='round';ctx.lineJoin='round';
   for(var d=off+step/2;d<L;d+=step){
     var s=null;for(var k=0;k<seg.length;k++)if(d>=seg[k][3]&&d<=seg[k][3]+seg[k][2]){s=seg[k];break}
     if(!s)continue;var u=(d-s[3])/s[2],x=s[0][0]+(s[1][0]-s[0][0])*u,y=s[0][1]+(s[1][1]-s[0][1])*u,ang=Math.atan2(s[1][1]-s[0][1],s[1][0]-s[0][0]);
     ctx.save();ctx.translate(x,y);ctx.rotate(ang);
-    ctx.strokeStyle='rgba(6,20,30,.85)';ctx.lineWidth=Math.max(3.4,w*.45+2);ctx.beginPath();ctx.moveTo(-sz,-sz*.8);ctx.lineTo(sz*.4,0);ctx.lineTo(-sz,sz*.8);ctx.stroke();
-    ctx.strokeStyle=col;ctx.lineWidth=Math.max(2,w*.45);ctx.beginPath();ctx.moveTo(-sz,-sz*.8);ctx.lineTo(sz*.4,0);ctx.lineTo(-sz,sz*.8);ctx.stroke();ctx.restore();
+    ctx.strokeStyle='rgba(6,20,30,.8)';ctx.lineWidth=Math.max(2.8,w*.5+1.6);ctx.beginPath();ctx.moveTo(-sz,-sz*.8);ctx.lineTo(sz*.4,0);ctx.lineTo(-sz,sz*.8);ctx.stroke();
+    ctx.strokeStyle=col;ctx.lineWidth=Math.max(1.5,w*.5);ctx.beginPath();ctx.moveTo(-sz,-sz*.8);ctx.lineTo(sz*.4,0);ctx.lineTo(-sz,sz*.8);ctx.stroke();ctx.restore();
   }
 }
 function label(txt,x,y,col){
@@ -318,14 +319,14 @@ function draw(t){
   var tl=tilt();
   drawBase();
   // condotte
-  var wpx=Math.max(2.4,Math.min(10,40000/cam.dist)),far=cam.dist>14000;
+  var wpx=Math.max(1.5,Math.min(4.2,14000/cam.dist)),far=cam.dist>14000;
   scr={};
   ctx.lineCap='round';ctx.lineJoin='round';
   var list=cond.slice().sort(function(a,b){return (a.id===sel)-(b.id===sel)});
   list.forEach(function(c){
     var y=-(depth[c.id]||3)*EX*tl,pts=polyScreen(c.xz,y);scr[c.id]=polyScreen(c.xz,0);
     if(tl>.05)scr[c.id]=pts;
-    var ww=far?wpx*.6:wpx;tube(pts,ww,c.id===sel);
+    var ww=far?wpx*.6:wpx;tube(pts,ww,c.id===sel,c.stato);
     if(!far){var tt=t||0;
       ctx.setLineDash([ww*3.4,ww*4.8]);ctx.lineDashOffset=-(tt*.028*Math.max(1,ww/4));strokePoly(pts,ww*.62,'rgba(110,210,255,.6)');
       ctx.setLineDash([ww*.9,ww*6.5]);ctx.lineDashOffset=-(tt*.05*Math.max(1,ww/4));strokePoly(pts,ww*.4,'rgba(255,255,255,.95)');
@@ -338,7 +339,7 @@ function draw(t){
       ctx.beginPath();ctx.setLineDash([3,3]);ctx.moveTo(ax,ay);ctx.lineTo(pj.x,pj.y);ctx.stroke();ctx.setLineDash([]);
       ctx.beginPath();ctx.arc(ax,ay,3,0,6.283);ctx.fillStyle='#bfeaff';ctx.fill()})});
   }
-  if(!far)cond.forEach(function(c){if(c.id===sel||cam.dist<650)arrows(scr[c.id],wpx,t||0,c.id===sel?'#F2A33A':'rgba(255,255,255,.75)')});
+  if(!far)cond.forEach(function(c){if(c.id===sel||cam.dist<1800)arrows(scr[c.id],wpx,t||0,c.id===sel?'#F2A33A':'rgba(255,255,255,.75)')});
   // nomi
   if(cam.dist<3500)cond.forEach(function(c){if(!c.name||/^Condotta \d+$/.test(c.name)&&c.id!==sel)return;var p=scr[c.id];if(!p)return;var m=p[Math.floor(p.length/2)];if(m&&m[0]>0&&m[0]<W&&m[1]>90&&m[1]<H)label(c.name,m[0],m[1],c.id===sel?'#F2A33A':'#5FD4E6')});
   if(sel){var c0=byId(sel);if(c0){var p0=scr[sel];if(p0){var m0=p0[Math.floor(p0.length/2)];if(m0)label(c0.name,m0[0],m0[1],'#F2A33A')}}}
@@ -426,6 +427,7 @@ function tap(x,y){
 }
 
 /* ---------- selezione e scheda ---------- */
+var STATI=['','Integra','Da verificare','Ostruita','Danneggiata','Crollata'];
 var DIA=['','100','125','160','200','250','300','400','500','600','800','1000','1200','1500'],MAT=['','PVC','Gres','Cemento','Ghisa','PEAD','Fibrocemento','Muratura'];
 function select(id){sel=id;dirty=true;if(id==null){sheetEl.classList.remove('show');return}renderSheet();sheetEl.classList.add('show')}
 function renderSheet(){
@@ -435,8 +437,8 @@ function renderSheet(){
   h+='<span class="lbl">Nome / via</span><input class="f" id="s-n" type="text" value="'+esc(c.name)+'" autocapitalize="words">';
   h+='<div class="row"><div><span class="lbl">Diametro (mm)</span><select class="f" id="s-d">'+DIA.map(function(d){return '<option value="'+d+'"'+(String(c.dia)===d?' selected':'')+'>'+(d||'non so')+'</option>'}).join('')+'</select></div>'+
      '<div><span class="lbl">Materiale</span><select class="f" id="s-m">'+MAT.map(function(d){return '<option value="'+d+'"'+(c.mat===d?' selected':'')+'>'+(d||'non so')+'</option>'}).join('')+'</select></div></div>';
-  h+='<span class="lbl">Profondità (m)</span><input class="f" id="s-p" type="number" inputmode="decimal" min="0" step="0.1" placeholder="auto: '+(depth[c.id]||0).toFixed(1)+'" value="'+(c.prof===''||c.prof==null?'':c.prof)+'">';
-  h+='<span class="lbl">Nota</span><textarea class="f" id="s-t" placeholder="es. tratto in gres, pozzetto ispezionabile">'+esc(c.note)+'</textarea>';
+  h+='<span class="lbl">Stato della condotta</span><select class="f" id="s-st">'+STATI.map(function(d){return '<option value="'+d+'"'+((c.stato||'')===d?' selected':'')+'>'+(d||'non so')+'</option>'}).join('')+'</select>';
+  h+='<span class="lbl">Nota</span><textarea class="f" id="s-t" placeholder="es. fessurazione, radici, tratto in gres, pozzetto ispezionabile">'+esc(c.note)+'</textarea>';
   h+='<div class="info">'+(dn?'Scarica su: <b>'+esc(dn.name)+'</b>':'Non risulta collegata a nessun’altra condotta a valle.')+(up.length?'<br>Riceve da: <b>'+up.map(function(o){return esc(o.name)}).join(', ')+'</b>':'')+'</div>';
   h+='<div class="row" style="margin-top:12px"><button class="btn" id="s-inv" type="button">Inverti il verso</button><button class="btn" id="s-zoom" type="button">Inquadra</button></div>';
   h+='<button class="btn p" id="s-next" type="button" style="margin-top:10px">Continua a valle da qui</button>';
@@ -446,7 +448,7 @@ function renderSheet(){
   $('#s-n').onchange=function(){c.name=this.value.trim()||c.name;save();renderSheet();dirty=true};
   $('#s-d').onchange=function(){c.dia=this.value;last.dia=c.dia;try{localStorage.setItem('last',JSON.stringify(last))}catch(e){}save()};
   $('#s-m').onchange=function(){c.mat=this.value;last.mat=c.mat;try{localStorage.setItem('last',JSON.stringify(last))}catch(e){}save()};
-  $('#s-p').onchange=function(){c.prof=this.value;save();recompute();renderSheet()};
+  $('#s-st').onchange=function(){c.stato=this.value;save();dirty=true};
   $('#s-t').onchange=function(){c.note=this.value;save()};
   $('#s-inv').onclick=function(){c.pts.reverse();c.xz.reverse();save();recompute();renderSheet();toast('Verso invertito')};
   $('#s-zoom').onclick=function(){fit(c)};
@@ -506,20 +508,19 @@ var menu=$('#menu'),mc=$('#menu-c');
 $('#b-menu').onclick=function(){openMenu()};
 menu.addEventListener('click',function(e){if(e.target===menu)menu.classList.remove('show')});
 function openMenu(){
-  var h='<h3>Sottosuolo Taranto</h3><div style="color:var(--muted);font-size:13px">'+cond.length+(cond.length===1?' condotta':' condotte')+' · '+Math.round(cond.reduce(function(s,c){return s+plen(c.xz)},0))+' m disegnati</div>';
-  h+='<span class="lbl">Profondità ingrandita ×'+EX+' (vista 3D)</span><input id="m-ex" type="range" min="2" max="60" value="'+EX+'" style="width:100%">';
+  var tot=Math.round(cond.reduce(function(s,c){return s+plen(c.xz)},0)),bad=cond.filter(function(c){return c.stato==='Danneggiata'||c.stato==='Crollata'||c.stato==='Ostruita'||c.stato==='Da verificare'}).length;
+  var h='<h3>Archivio condotte</h3><div style="color:var(--muted);font-size:13px">'+cond.length+(cond.length===1?' condotta':' condotte')+' · '+(tot>=1000?(tot/1000).toFixed(2)+' km':tot+' m')+' disegnati'+(bad?' · <b style="color:#F2A33A">'+bad+' non integre o da verificare</b>':'')+'</div>';
   h+='<span class="lbl">Condotte</span>';
   if(!cond.length)h+='<div style="color:var(--muted);font-size:14px">Ancora nessuna. Premi “Disegna condotta” e tocca i punti sulla strada.</div>';
-  else h+=cond.slice().sort(function(a,b){return a.name<b.name?-1:1}).map(function(c){return '<div class="li" data-i="'+c.id+'"><div>'+esc(c.name)+'</div><span>'+Math.round(plen(c.xz))+' m'+(c.dia?' · Ø'+c.dia:'')+'</span></div>'}).join('');
-  h+='<span class="lbl">Dati</span><button class="btn" id="m-exp" type="button">Esporta (file GeoJSON)</button><button class="btn" id="m-imp" type="button">Importa</button><input id="m-file" type="file" accept=".json,.geojson,application/json" hidden>';
+  else h+=cond.slice().sort(function(a,b){return a.name<b.name?-1:1}).map(function(c){var col=(c.stato==='Danneggiata'||c.stato==='Crollata')?'#ef6a5b':(c.stato==='Ostruita'||c.stato==='Da verificare')?'#F2A33A':'#5FD4E6';return '<div class="li" data-i="'+c.id+'"><div><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+col+';margin-right:8px"></i>'+esc(c.name)+'</div><span>'+Math.round(plen(c.xz))+' m'+(c.dia?' · Ø'+c.dia:'')+(c.stato?' · '+c.stato:'')+'</span></div>'}).join('');
+  h+='<span class="lbl">Dati</span><button class="btn" id="m-exp" type="button">Esporta copia di sicurezza</button><button class="btn" id="m-imp" type="button">Importa</button><input id="m-file" type="file" accept=".json,.geojson,application/json" hidden>';
   mc.innerHTML=h;menu.classList.add('show');
-  $('#m-ex').oninput=function(){EX=+this.value;try{localStorage.setItem('ex',EX)}catch(e){}dirty=true;mc.querySelector('.lbl').textContent='Profondità ingrandita ×'+EX+' (vista 3D)'};
   [].forEach.call(mc.querySelectorAll('.li'),function(r){r.onclick=function(){menu.classList.remove('show');var c=byId(+r.getAttribute('data-i'));select(c.id);fit(c)}});
   $('#m-exp').onclick=exportGeo;$('#m-imp').onclick=function(){$('#m-file').click()};
   $('#m-file').onchange=function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{importGeo(JSON.parse(r.result));menu.classList.remove('show')}catch(e){toast('File non valido')}};r.readAsText(f)};
 }
 function exportGeo(){
-  var g={type:'FeatureCollection',name:'sottosuolo-taranto',features:cond.map(function(c){return {type:'Feature',properties:{nome:c.name,diametro_mm:c.dia===''?null:+c.dia,materiale:c.mat||null,profondita_m:(c.prof===''||c.prof==null)?null:+c.prof,nota:c.note||null,verso:'dal primo all’ultimo punto'},geometry:{type:'LineString',coordinates:c.pts.map(function(p){return [p[1],p[0]]})}}})};
+  var g={type:'FeatureCollection',name:'sottosuolo-taranto',features:cond.map(function(c){return {type:'Feature',properties:{nome:c.name,diametro_mm:c.dia===''?null:+c.dia,materiale:c.mat||null,profondita_m:(c.prof===''||c.prof==null)?null:+c.prof,nota:c.note||null,stato:c.stato||null,verso:'dal primo all’ultimo punto'},geometry:{type:'LineString',coordinates:c.pts.map(function(p){return [p[1],p[0]]})}}})};
   var blob=new Blob([JSON.stringify(g)],{type:'application/geo+json'}),name='sottosuolo-taranto-'+new Date().toISOString().slice(0,10)+'.geojson';
   var f=null;try{f=new File([blob],name,{type:'application/json'})}catch(e){}
   if(f&&navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],title:'Condotte Taranto'}).catch(function(){});
@@ -528,7 +529,7 @@ function exportGeo(){
 function importGeo(g){
   var n=0;(g.features||[]).forEach(function(f){
     if(!f.geometry||f.geometry.type!=='LineString')return;var p=f.properties||{};
-    var c={id:Date.now()+n,name:p.nome||nextName(),pts:f.geometry.coordinates.map(function(q){return [q[1],q[0]]}),dia:p.diametro_mm==null?'':String(p.diametro_mm),mat:p.materiale||'',prof:p.profondita_m==null?'':p.profondita_m,note:p.nota||''};
+    var c={id:Date.now()+n,name:p.nome||nextName(),pts:f.geometry.coordinates.map(function(q){return [q[1],q[0]]}),dia:p.diametro_mm==null?'':String(p.diametro_mm),mat:p.materiale||'',prof:p.profondita_m==null?'':p.profondita_m,note:p.nota||'',stato:p.stato||''};
     c.xz=mk(c.pts);cond.push(c);n++});
   save();recompute();toast(n+' condotte importate');
 }
