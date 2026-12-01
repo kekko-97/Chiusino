@@ -22,7 +22,8 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.
 #cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .top{position:fixed;left:0;right:0;top:0;padding:calc(10px + var(--sa-t)) calc(12px + var(--sa-r)) 0 calc(12px + var(--sa-l));display:flex;gap:8px;align-items:center;pointer-events:none}
 .top>*{pointer-events:auto}
-.brand{flex:1;min-width:0;height:44px;border-radius:22px;border:1px solid var(--line);background:rgba(18,27,33,.88);padding:0 16px;display:flex;align-items:center;font-weight:700;letter-spacing:.02em;backdrop-filter:blur(8px);white-space:nowrap;overflow:hidden}
+.brand{flex:1;min-width:0;height:44px;border-radius:22px;border:1px solid var(--line);background:rgba(18,27,33,.88);padding:0 12px;display:flex;align-items:center;font-weight:700;font-size:14px;letter-spacing:0;backdrop-filter:blur(8px);white-space:nowrap;overflow:hidden}
+.brand small{display:none}
 .brand small{color:var(--muted);font-weight:500;margin-left:8px;overflow:hidden;text-overflow:ellipsis}
 .rb{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(18,27,33,.88);color:var(--fg);display:grid;place-items:center;font:700 13px/1 inherit;backdrop-filter:blur(8px);padding:0}
 .rb svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -107,6 +108,9 @@ body:not(.intro) .top,body:not(.intro) .fab,body:not(.intro) .fab2,body:not(.int
 .leg i{display:inline-block;width:18px;height:4px;border-radius:2px;margin-right:7px;vertical-align:middle}
 body.intro .leg,body.drw .leg{display:none}
 body.view .fab,body.view .fab2{display:none!important}
+#b-names,#b-mode,#b-base{display:none!important}
+#menu.full .card{max-height:none;height:100%;border-radius:0;padding-top:calc(14px + var(--sa-t))}
+body.view .brand::after{content:'· visione';color:var(--cyan);font-size:11px;margin-left:6px;font-weight:600}
 input[type=range].f{padding:0;height:34px;accent-color:#F2A33A}
 .num{width:92px;text-align:right}
 .chips{display:flex;gap:8px}.chips button{flex:1;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--fg);font:600 13.5px/1 inherit}
@@ -491,6 +495,7 @@ function renderLeg(){
 }
 function setCM(v){CM=v;try{localStorage.setItem('cmode',v)}catch(e){}renderLeg();dirty=true}
 document.addEventListener('DOMContentLoaded',function(){});
+var topEl=document.querySelector('.top');function compY(){var b=topEl?topEl.getBoundingClientRect().bottom:90;return Math.max(118,b+26)}
 function lineLabel(txt,p,col,force){
   if(!p)return;var best=null,bl=0;
   for(var i=1;i<p.length;i++){var a=p[i-1],b=p[i];if(!a||!b)continue;var l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l>bl){bl=l;best=[a,b]}}
@@ -568,7 +573,7 @@ function draw(t){
   compass();
 }
 function compass(){
-  var cx=W-34-0,cy=118;ctx.save();ctx.translate(W-34,cy);ctx.fillStyle='rgba(18,27,33,.88)';ctx.beginPath();ctx.arc(0,0,17,0,6.283);ctx.fill();
+  var cx=W-34-0,cy=compY();ctx.save();ctx.translate(W-34,cy);ctx.fillStyle='rgba(18,27,33,.88)';ctx.beginPath();ctx.arc(0,0,17,0,6.283);ctx.fill();
   ctx.rotate(cam.yaw);ctx.fillStyle='#ef6a5b';ctx.beginPath();ctx.moveTo(0,-13);ctx.lineTo(5,2);ctx.lineTo(-5,2);ctx.closePath();ctx.fill();
   ctx.fillStyle='#8da2aa';ctx.beginPath();ctx.moveTo(0,13);ctx.lineTo(5,2);ctx.lineTo(-5,2);ctx.closePath();ctx.fill();ctx.restore();
 }
@@ -635,7 +640,7 @@ function snapPoint(sx,sy,xz){
 }
 var lt={t:0,x:0,y:0};
 function tap(x,y){
-  if(Math.hypot(x-(W-34),y-118)<24){cam.yaw=0;dirty=true;return}
+  if(Math.hypot(x-(W-34),y-compY())<24){cam.yaw=0;dirty=true;return}
   if(drawing){if(!hintShown){hintShown=true;toast('Sposta la mappa col dito: il punto è il mirino. Poi premi + Punto')}return}
   var now=Date.now();
   if(now-lt.t<330&&Math.hypot(x-lt.x,y-lt.y)<30){lt.t=0;var g2=rayGround(x,y);flyTo(g2.x,g2.z,Math.max(minDist(),cam.dist*.45));return}
@@ -822,7 +827,7 @@ function endDraw(){drawing=null;document.body.classList.remove('drw');$('#banner
 $('#fab').onclick=function(){startDraw()};
 $('#fab2').onclick=function(){
   var h='<h3>Cosa vuoi aggiungere?</h3><button class="btn" id="a-p" type="button" style="margin-top:12px">Pozzetto</button><button class="btn" id="a-i" type="button">Impianto di sollevamento (ISF) all’aperto</button><button class="btn" id="a-s" type="button">Impianto di sollevamento (ISF) interrato</button><button class="btn" id="a-d" type="button">Depuratore / vasche</button>';
-  mc.innerHTML=h;menu.classList.add('show');
+  mc.innerHTML=h;menu.classList.remove('full');menu.classList.add('show');
   function go(m,t){return function(){menu.classList.remove('show');startDraw(null,m,t)}}
   $('#a-p').onclick=go('chi');$('#a-i').onclick=go('imp','isf');$('#a-s').onclick=go('imp','isfs');$('#a-d').onclick=go('imp','dep');
 };
@@ -896,18 +901,28 @@ var menu=$('#menu'),mc=$('#menu-c');
 $('#b-menu').onclick=function(){openMenu()};
 menu.addEventListener('click',function(e){if(e.target===menu)menu.classList.remove('show')});
 function openMenu(){
+  var hs='';
   var tot=Math.round(cond.reduce(function(s,c){return s+plen(c.xz)},0)),bad=cond.filter(function(c){return c.stato==='Danneggiata'||c.stato==='Crollata'||c.stato==='Ostruita'||c.stato==='Da verificare'}).length;
-  var h='<h3>Archivio condotte</h3><div style="color:var(--muted);font-size:13px">'+cond.length+(cond.length===1?' condotta':' condotte')+' · '+(tot>=1000?(tot/1000).toFixed(2)+' km':tot+' m')+' disegnati'+(bad?' · <b style="color:#F2A33A">'+bad+' non integre o da verificare</b>':'')+'</div>';
+  var h='<h3 style="margin-top:26px">Archivio condotte</h3><div style="color:var(--muted);font-size:13px">'+cond.length+(cond.length===1?' condotta':' condotte')+' · '+(tot>=1000?(tot/1000).toFixed(2)+' km':tot+' m')+' disegnati'+(bad?' · <b style="color:#F2A33A">'+bad+' non integre o da verificare</b>':'')+'</div>';
   h+='<span class="lbl">Condotte</span>';
   if(!cond.length)h+='<div style="color:var(--muted);font-size:14px">Ancora nessuna. Premi “Disegna condotta” e tocca i punti sulla strada.</div>';
   else h+=cond.slice().sort(function(a,b){return a.name<b.name?-1:1}).map(function(c){var col=(c.stato==='Danneggiata'||c.stato==='Crollata')?'#ef6a5b':(c.stato==='Ostruita'||c.stato==='Da verificare')?'#F2A33A':'#5FD4E6';return '<div class="li" data-i="'+c.id+'"><div><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+col+';margin-right:8px"></i>'+esc(c.name)+'</div><span>'+Math.round(plen(c.xz))+' m'+(c.dia?' · Ø'+c.dia:'')+(c.stato?' · '+c.stato:'')+'</span></div>'}).join('');
-  h+='<span class="lbl">Aspetto delle condotte</span><div class="chips" id="m-cm"><button type="button" data-m="len"'+(CM==='len'?' class="on"':'')+'>Lunghezza</button><button type="button" data-m="imp"'+(CM==='imp'?' class="on"':'')+'>Ruolo</button><button type="button" data-m="dia"'+(CM==='dia'?' class="on"':'')+'>Diametro</button><button type="button" data-m="stato"'+(CM==='stato'?' class="on"':'')+'>Stato</button></div>';
-  h+='<span class="lbl">Spessore linee</span><input class="f" id="m-lw" type="range" min="0.5" max="2" step="0.05" value="'+LW+'">';
-  h+='<span class="lbl">Dimensione pozzetti</span><input class="f" id="m-pz" type="range" min="0.6" max="2" step="0.05" value="'+PZ+'">';
+  hs+='<span class="lbl">Modalità</span><div class="chips" id="m-md"><button type="button" data-v="0"'+(!viewMode?' class="on"':'')+'>Creazione</button><button type="button" data-v="1"'+(viewMode?' class="on"':'')+'>Visione</button></div>';
+  hs+='<span class="lbl">Mappa di base</span><div class="chips" id="m-bs"><button type="button" data-v="sat"'+(base==='sat'?' class="on"':'')+'>Satellite</button><button type="button" data-v="map"'+(base==='map'?' class="on"':'')+'>Mappa</button></div>';
+  hs+='<span class="lbl">Nomi delle strade</span><div class="chips" id="m-nm"><button type="button" data-v="1"'+(showNames?' class="on"':'')+'>Sì</button><button type="button" data-v="0"'+(!showNames?' class="on"':'')+'>No</button></div>';
+  hs+='<span class="lbl">Aspetto delle condotte</span><div class="chips" id="m-cm"><button type="button" data-m="len"'+(CM==='len'?' class="on"':'')+'>Lunghezza</button><button type="button" data-m="imp"'+(CM==='imp'?' class="on"':'')+'>Ruolo</button><button type="button" data-m="dia"'+(CM==='dia'?' class="on"':'')+'>Diametro</button><button type="button" data-m="stato"'+(CM==='stato'?' class="on"':'')+'>Stato</button></div>';
+  hs+='<span class="lbl">Spessore linee</span><input class="f" id="m-lw" type="range" min="0.5" max="2" step="0.05" value="'+LW+'">';
+  hs+='<span class="lbl">Dimensione pozzetti</span><input class="f" id="m-pz" type="range" min="0.6" max="2" step="0.05" value="'+PZ+'">';
   h+='<span class="lbl">Impianti ('+imps.length+')</span>';
   h+=imps.length?imps.slice().sort(function(a,b){return a.name<b.name?-1:1}).map(function(m){return '<div class="li" data-ip="'+m.id+'"><div>'+esc(m.name)+'</div><span>'+IMPN[m.tipo]+' · '+m.w+'×'+m.l+' m</span></div>'}).join(''):'<div style="color:var(--muted);font-size:14px">Nessuno. Col tasto + in basso a destra puoi aggiungere ISF e depuratori.</div>';
   h+='<span class="lbl">Dati</span><button class="btn" id="m-exp" type="button">Esporta copia di sicurezza</button><button class="btn" id="m-imp" type="button">Importa</button><input id="m-file" type="file" accept=".json,.geojson,application/json" hidden>';
-  mc.innerHTML=h;menu.classList.add('show');
+  h='<div style="display:flex;justify-content:space-between;align-items:center;position:sticky;top:-18px;background:var(--panel);padding:6px 0 10px;z-index:2"><h3 style="margin:0;font-size:24px">Impostazioni</h3><button class="chips-x" id="m-close" type="button" style="height:40px;border-radius:20px;border:1px solid var(--line);background:var(--panel2);color:var(--fg);font:600 14px/1 inherit;padding:0 16px">✕ Chiudi</button></div>'+hs+h;
+  mc.innerHTML=h;menu.classList.add('full');menu.classList.add('show');
+  $('#m-close').onclick=function(){menu.classList.remove('show')};
+  function chipsOf(id,fn){[].forEach.call(mc.querySelectorAll('#'+id+' button'),function(b){b.onclick=function(){fn(b.getAttribute('data-v'));[].forEach.call(mc.querySelectorAll('#'+id+' button'),function(o){o.classList.toggle('on',o===b)})}})}
+  chipsOf('m-md',function(v){if((v==='1')!==viewMode)$('#b-mode').click()});
+  chipsOf('m-bs',function(v){if(v!==base)bb.click()});
+  chipsOf('m-nm',function(v){if((v==='1')!==showNames)nb.click()});
   [].forEach.call(mc.querySelectorAll('.li'),function(r){r.onclick=function(){menu.classList.remove('show');var c=byId(+r.getAttribute('data-i'));select(c.id);fit(c)}});
   [].forEach.call(mc.querySelectorAll('[data-ip]'),function(r){r.onclick=function(){menu.classList.remove('show');var m=imps.filter(function(o){return o.id===+r.getAttribute('data-ip')})[0];if(m){var q=toXZ(m.lat,m.lon);flyTo(q[0],q[1],Math.max(minDist(),Math.max(m.w,m.l)*3));selectImp(m.id)}}});
   [].forEach.call(mc.querySelectorAll('#m-cm button'),function(b){b.onclick=function(){setCM(b.getAttribute('data-m'));[].forEach.call(mc.querySelectorAll('#m-cm button'),function(o){o.classList.toggle('on',o===b)})}});
