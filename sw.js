@@ -1,4 +1,4 @@
-const C='chiusino-v17',T='mappa-v1',F=['./','./index.html','./icon-192.png','./manifest.webmanifest'];
+const C='chiusino-v19',T='mappa-v1',F=['./','./index.html','./icon-192.png','./manifest.webmanifest'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F)))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x!==T).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 async function trim(c){const k=await c.keys();if(k.length>2500)for(const r of k.slice(0,300))await c.delete(r)}
@@ -12,7 +12,11 @@ self.addEventListener('fetch',e=>{
       try{const r=await fetch(e.request);if(r&&r.ok){c.put(e.request,r.clone());trim(c)}return r}catch(x){return Response.error()}
     }));return;
   }
-  // il resto: con internet la versione più nuova, senza internet quella salvata
-  e.respondWith(fetch(e.request).then(r=>{const c=r.clone();caches.open(C).then(x=>x.put(e.request,c)).catch(()=>{});return r})
-    .catch(()=>caches.match(e.request).then(r=>r||caches.match('./index.html'))));
+  // il resto: apertura immediata dalla copia salvata, e intanto si scarica quella nuova per la prossima volta
+  e.respondWith(caches.open(C).then(async c=>{
+    const m=await c.match(e.request,{ignoreSearch:true});
+    const net=fetch(e.request).then(r=>{if(r&&r.ok)c.put(e.request,r.clone());return r}).catch(()=>null);
+    if(m){e.waitUntil(net);return m}
+    const r=await net;return r||(await c.match('./index.html'))||Response.error();
+  }));
 });
