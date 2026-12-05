@@ -554,7 +554,8 @@ function renderGua(m){
   var dl=$('#g-del');dl.onclick=function(){if(dl.getAttribute('data-ok')!=='1'){dl.setAttribute('data-ok','1');dl.textContent='Tocca ancora per eliminare';return}gua=gua.filter(function(o){return o.id!==m.id});saveGua();select(null);toast('Guasto eliminato')};
 }
 function guaFeat(m){var c=byId(m.cond);return {type:'Feature',properties:{tipo:'guasto',tipo_guasto:m.tipo,stato:m.stato,data:m.data||null,nota:m.note||null,condotta:c?c.name:null},geometry:{type:'Point',coordinates:[m.lon,m.lat]}}}
-function bkText(){var t=0;try{t=+localStorage.getItem('lastbk')||0}catch(e){}if(!t)return 'Copia di sicurezza: <b style="color:#ef6a5b">mai fatta</b>';var d=new Date(t),gg=Math.floor((Date.now()-t)/864e5);return 'Ultima copia: <b>'+d.toLocaleDateString('it-IT')+'</b>'+(gg>=7?' · <b style="color:#F2A33A">'+gg+' giorni fa</b>':'')}
+var APPV='5 dic · v29';
+function bkText(){var t=0;try{t=+localStorage.getItem('lastbk')||0}catch(e){}var v='<br><span style="color:var(--muted)">Versione app: '+APPV+'</span>';if(!t)return 'Copia di sicurezza: <b style="color:#ef6a5b">mai fatta</b>'+v;var d=new Date(t),gg=Math.floor((Date.now()-t)/864e5);return 'Ultima copia: <b>'+d.toLocaleDateString('it-IT')+'</b>'+(gg>=7?' · <b style="color:#F2A33A">'+gg+' giorni fa</b>':'')+v}
 function backupNag(){var t=0;try{t=+localStorage.getItem('lastbk')||0}catch(e){}if(cond.length<5)return;if(t&&Date.now()-t<7*864e5)return;toast('Fai la copia di sicurezza: menu ☰ → Esporta copia');}
 function draw(t){
   setBasis();
@@ -739,6 +740,7 @@ function renderSheet(){
   h+='<div class="info">'+((ca||cb)?'Da <b>'+(ca?esc(ca.name):'?')+'</b> a <b>'+(cb?esc(cb.name):'?')+'</b><br>':'')+(function(){var e=c.xz[c.xz.length-1],ip=impAt(e[0],e[1],4);return ip?'Arriva all’impianto: <b>'+esc(ip.name)+'</b>':(dn?'Scarica su: <b>'+esc(dn.name)+'</b>':'Non risulta collegata a nessun’altra condotta a valle.')})()+(cnt[c.id]?'<br>Riceve da <b>'+cnt[c.id]+'</b> tratti a monte':'')+guaInfo(c)+(up.length?'<br>Riceve da: <b>'+up.map(function(o){return esc(o.name)}).join(', ')+'</b>':'')+'</div>';
   h+='<div class="row" style="margin-top:12px"><button class="btn" id="s-inv" type="button">Inverti il verso</button><button class="btn" id="s-zoom" type="button">Inquadra</button></div>';
   h+='<button class="btn p" id="s-next" type="button" style="margin-top:10px">Continua a valle da qui</button>';
+  h+='<button class="btn" id="s-gua" type="button" style="margin-top:8px;border-color:#e5322d;color:#ff8a82">✕ Segna un guasto su questa condotta</button>';
   h+='<button class="btn d" id="s-del" type="button" style="margin-top:10px">Elimina la condotta</button>';
   sheetEl.innerHTML=h;
   $('#s-x').onclick=function(){select(null)};
@@ -750,6 +752,7 @@ function renderSheet(){
   $('#s-t').onchange=function(){c.note=this.value;save()};
   $('#s-inv').onclick=function(){c.pts.reverse();c.xz.reverse();save();recompute();renderSheet();toast('Verso invertito')};
   $('#s-zoom').onclick=function(){fit(c)};
+  $('#s-gua').onclick=function(){var cc=c;startDraw(null,'gua');fit(cc);toast('Porta il mirino sul punto rotto e premi “Metti la X qui”')};
   $('#s-next').onclick=function(){startDraw(c)};
   var dl=$('#s-del');dl.onclick=function(){
     if(dl.getAttribute('data-ok')!=='1'){dl.setAttribute('data-ok','1');dl.textContent='Tocca ancora per eliminare';return}
@@ -936,7 +939,7 @@ tiltBtn.onclick=function(){return;
 var viewMode=false;try{viewMode=localStorage.getItem('vmode')==='1'}catch(e){}
 function applyMode(){document.body.classList.toggle('view',viewMode);var b=$('#b-mode');b.textContent=viewMode?'Vedi':'Crea';b.classList.toggle('on',viewMode);if(viewMode&&drawing)endDraw()}
 $('#b-mode').onclick=function(){viewMode=!viewMode;try{localStorage.setItem('vmode',viewMode?'1':'0')}catch(e){}applyMode();lockSheet();toast(viewMode?'Modalità visione: solo consultazione':'Modalità creazione: puoi disegnare e modificare')};
-function lockSheet(){if(!viewMode)return;[].forEach.call(sheetEl.querySelectorAll('input,select,textarea'),function(e){e.disabled=true});['s-inv','s-next','s-del','i-m','i-p','i-mv','i-del','c-del','g-del','g-mv'].forEach(function(id){var e=document.getElementById(id);if(e)e.style.display='none'})}
+function lockSheet(){if(!viewMode)return;[].forEach.call(sheetEl.querySelectorAll('input,select,textarea'),function(e){e.disabled=true});['s-inv','s-next','s-del','i-m','i-p','i-mv','i-del','c-del','g-del','g-mv','s-gua'].forEach(function(id){var e=document.getElementById(id);if(e)e.style.display='none'})}
 new MutationObserver(lockSheet).observe(sheetEl,{childList:true});
 applyMode();
 var bb=$('#b-base');
@@ -1084,7 +1087,7 @@ kvGet('chi').catch(function(){return null}).then(function(C){var C2=null;try{C2=
   dirty=true});
 syncTilt();
 document.getElementById('leg').onclick=function(){setCM(CM==='len'?'imp':CM==='imp'?'dia':CM==='dia'?'stato':'len')};renderLeg();
-window.__t={importGeo:importGeo,get gua(){return gua},selectGua:selectGua,get imps(){return imps},selectImp:selectImp,cam:cam,get cond(){return cond},get sel(){return sel},P:P,setBasis:setBasis,rayGround:rayGround,tap:tap,startDraw:startDraw,flyTo:flyTo,touch:function(){dirty=true}};
+window.__t={select:select,importGeo:importGeo,get gua(){return gua},selectGua:selectGua,get imps(){return imps},selectImp:selectImp,cam:cam,get cond(){return cond},get sel(){return sel},P:P,setBasis:setBasis,rayGround:rayGround,tap:tap,startDraw:startDraw,flyTo:flyTo,touch:function(){dirty=true}};
 if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register('sw.js').catch(function(){});
 })();
 </script>
