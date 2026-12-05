@@ -1,4 +1,4 @@
-const C='chiusino-v29',T='mappa-v1',F=['./','./index.html','./icon-192.png','./manifest.webmanifest'];
+const C='chiusino-v30',T='mappa-v1',F=['./','./index.html','./icon-192.png','./manifest.webmanifest'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F)))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x!==T).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 async function trim(c){const k=await c.keys();if(k.length>2500)for(const r of k.slice(0,300))await c.delete(r)}

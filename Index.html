@@ -115,6 +115,10 @@ input[type=range].f{padding:0;height:34px;accent-color:#F2A33A}
 .num{width:92px;text-align:right}
 .chips{display:flex;gap:8px}.chips button{flex:1;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--fg);font:600 13.5px/1 inherit}
 .chips button.on{background:var(--cyan);color:#06202a;border-color:var(--cyan)}
+.sbar{width:100%;height:46px;border-radius:14px;border:1px solid rgba(255,255,255,.18);background:rgba(14,26,33,.78);color:#fff;padding:0 14px;font:500 16px/1 inherit;margin:2px 0 10px;outline:none;-webkit-appearance:none;appearance:none}
+.sbar:focus{border-color:var(--cyan)}
+.sbar::placeholder{color:#8fa4ab}
+#menu .sbar{color:var(--fg);background:var(--panel2);border-color:var(--line)}
 </style>
 </head>
 <body class="intro">
@@ -139,7 +143,7 @@ input[type=range].f{padding:0;height:34px;accent-color:#F2A33A}
 <div class="pn p-hub"><small>Taranto</small><h2>Cosa vuoi fare?</h2>
 <button class="cb pr" id="go-map" type="button"><b>Mappa di Taranto</b><span>Vola sulla città e disegna le condotte</span></button>
 <button class="cb" id="go-arch" type="button"><b>Archivio condotte</b><span id="arch-sum">Nessuna condotta ancora</span></button></div>
-<div class="pn p-arch"><div class="ah"><button class="bk" id="arch-back" type="button" aria-label="Indietro">‹</button><h2>Archivio condotte</h2></div><div class="asum" id="arch-s2"></div><div class="alist" id="alist"></div></div>
+<div class="pn p-arch"><div class="ah"><button class="bk" id="arch-back" type="button" aria-label="Indietro">‹</button><h2>Archivio condotte</h2></div><div class="asum" id="arch-s2"></div><input class="sbar" id="a-q" type="search" placeholder="Cerca una via… es. Principe Amedeo" autocomplete="off" autocapitalize="off" autocorrect="off"><div class="alist" id="alist"></div></div>
 </div>
 <div class="toast" id="toast"></div>
 <div class="modal" id="menu"><div class="card" id="menu-c"></div></div>
@@ -554,8 +558,11 @@ function renderGua(m){
   var dl=$('#g-del');dl.onclick=function(){if(dl.getAttribute('data-ok')!=='1'){dl.setAttribute('data-ok','1');dl.textContent='Tocca ancora per eliminare';return}gua=gua.filter(function(o){return o.id!==m.id});saveGua();select(null);toast('Guasto eliminato')};
 }
 function guaFeat(m){var c=byId(m.cond);return {type:'Feature',properties:{tipo:'guasto',tipo_guasto:m.tipo,stato:m.stato,data:m.data||null,nota:m.note||null,condotta:c?c.name:null},geometry:{type:'Point',coordinates:[m.lon,m.lat]}}}
-var APPV='5 dic · v29';
-function bkText(){var t=0;try{t=+localStorage.getItem('lastbk')||0}catch(e){}var v='<br><span style="color:var(--muted)">Versione app: '+APPV+'</span>';if(!t)return 'Copia di sicurezza: <b style="color:#ef6a5b">mai fatta</b>'+v;var d=new Date(t),gg=Math.floor((Date.now()-t)/864e5);return 'Ultima copia: <b>'+d.toLocaleDateString('it-IT')+'</b>'+(gg>=7?' · <b style="color:#F2A33A">'+gg+' giorni fa</b>':'')+v}
+var APPV='5 dic · v30';
+(function(){function lg(m){try{var a=JSON.parse(localStorage.getItem('errlog')||'[]');a.push(new Date().toLocaleTimeString('it-IT')+' '+String(m).slice(0,160));localStorage.setItem('errlog',JSON.stringify(a.slice(-6)))}catch(e){}}
+window.addEventListener('error',function(e){lg((e.message||'errore')+(e.lineno?' @'+e.lineno:''))});
+window.addEventListener('unhandledrejection',function(e){lg('promise: '+(e.reason&&e.reason.message||e.reason))})})();
+function bkText(){var t=0;try{t=+localStorage.getItem('lastbk')||0}catch(e){}var er='';try{er=JSON.parse(localStorage.getItem('errlog')||'[]').join('<br>')}catch(e){}var v='<br><span style="color:var(--muted)">Versione app: '+APPV+(er?'<br>Ultimi errori:<br>'+esc(er).replace(/&lt;br&gt;/g,'<br>'):'')+'</span>';if(!t)return 'Copia di sicurezza: <b style="color:#ef6a5b">mai fatta</b>'+v;var d=new Date(t),gg=Math.floor((Date.now()-t)/864e5);return 'Ultima copia: <b>'+d.toLocaleDateString('it-IT')+'</b>'+(gg>=7?' · <b style="color:#F2A33A">'+gg+' giorni fa</b>':'')+v}
 function backupNag(){var t=0;try{t=+localStorage.getItem('lastbk')||0}catch(e){}if(cond.length<5)return;if(t&&Date.now()-t<7*864e5)return;toast('Fai la copia di sicurezza: menu ☰ → Esporta copia');}
 function draw(t){
   setBasis();
@@ -957,13 +964,18 @@ $('#b-loc').onclick=function(){
 var menu=$('#menu'),mc=$('#menu-c');
 $('#b-menu').onclick=function(){openMenu()};
 menu.addEventListener('click',function(e){if(e.target===menu)menu.classList.remove('show')});
+function norm(x){return String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim()}
+function matchQ(c,q){if(!q)return true;var t=norm(c.name+' '+(c.mat||'')+' '+(c.stato||'')),w=q.split(' ');return w.every(function(x){return t.indexOf(x)>=0||(c.dia&&(x===String(c.dia)||x==='d'+c.dia))})}
+function mList(qs){
+  var q=norm(qs);if(!cond.length)return '<div style="color:var(--muted);font-size:14px">Ancora nessuna. Premi “Disegna condotta” e tocca i punti sulla strada.</div>';
+  var l=cond.filter(function(c){return matchQ(c,q)});if(!l.length)return '<div style="color:var(--muted);font-size:14px">Nessuna via trovata per “'+esc(qs)+'”.</div>';
+  return l.slice().sort(function(a,b){return a.name<b.name?-1:1}).map(function(c){var col=(c.stato==='Danneggiata'||c.stato==='Crollata')?'#ef6a5b':(c.stato==='Ostruita'||c.stato==='Da verificare')?'#F2A33A':'#5FD4E6';return '<div class="li" data-i="'+c.id+'"><div><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+col+';margin-right:8px"></i>'+esc(c.name)+'</div><span>'+Math.round(plen(c.xz))+' m'+(c.dia?' · Ø'+c.dia:'')+(c.stato?' · '+c.stato:'')+'</span></div>'}).join('');
+}
 function openMenu(){
   var hs='';
   var tot=Math.round(cond.reduce(function(s,c){return s+plen(c.xz)},0)),bad=cond.filter(function(c){return c.stato==='Danneggiata'||c.stato==='Crollata'||c.stato==='Ostruita'||c.stato==='Da verificare'}).length;
   var h='<h3 style="margin-top:26px">Archivio condotte</h3><div style="color:var(--muted);font-size:13px">'+cond.length+(cond.length===1?' condotta':' condotte')+' · '+(tot>=1000?(tot/1000).toFixed(2)+' km':tot+' m')+' disegnati'+(bad?' · <b style="color:#F2A33A">'+bad+' non integre o da verificare</b>':'')+'</div>';
-  h+='<span class="lbl">Condotte</span>';
-  if(!cond.length)h+='<div style="color:var(--muted);font-size:14px">Ancora nessuna. Premi “Disegna condotta” e tocca i punti sulla strada.</div>';
-  else h+=cond.slice().sort(function(a,b){return a.name<b.name?-1:1}).map(function(c){var col=(c.stato==='Danneggiata'||c.stato==='Crollata')?'#ef6a5b':(c.stato==='Ostruita'||c.stato==='Da verificare')?'#F2A33A':'#5FD4E6';return '<div class="li" data-i="'+c.id+'"><div><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+col+';margin-right:8px"></i>'+esc(c.name)+'</div><span>'+Math.round(plen(c.xz))+' m'+(c.dia?' · Ø'+c.dia:'')+(c.stato?' · '+c.stato:'')+'</span></div>'}).join('');
+  h+='<span class="lbl">Condotte</span><input class="sbar" id="m-q" type="search" placeholder="Cerca una via…" autocomplete="off" autocapitalize="off" autocorrect="off"><div id="m-list">'+mList('')+'</div>';
   hs+='<span class="lbl">Modalità</span><div class="chips" id="m-md"><button type="button" data-v="0"'+(!viewMode?' class="on"':'')+'>Creazione</button><button type="button" data-v="1"'+(viewMode?' class="on"':'')+'>Visione</button></div>';
   hs+='<span class="lbl">Mappa di base</span><div class="chips" id="m-bs"><button type="button" data-v="sat"'+(base==='sat'?' class="on"':'')+'>Satellite</button><button type="button" data-v="map"'+(base==='map'?' class="on"':'')+'>Mappa</button></div>';
   hs+='<span class="lbl">Nomi delle strade</span><div class="chips" id="m-nm"><button type="button" data-v="1"'+(showNames?' class="on"':'')+'>Sì</button><button type="button" data-v="0"'+(!showNames?' class="on"':'')+'>No</button></div>';
@@ -983,7 +995,8 @@ function openMenu(){
   chipsOf('m-md',function(v){if((v==='1')!==viewMode)$('#b-mode').click()});
   chipsOf('m-bs',function(v){if(v!==base)bb.click()});
   chipsOf('m-nm',function(v){if((v==='1')!==showNames)nb.click()});
-  [].forEach.call(mc.querySelectorAll('.li'),function(r){r.onclick=function(){menu.classList.remove('show');var c=byId(+r.getAttribute('data-i'));select(c.id);fit(c)}});
+  function bindList(){[].forEach.call(mc.querySelectorAll('#m-list .li'),function(r){r.onclick=function(){menu.classList.remove('show');var c=byId(+r.getAttribute('data-i'));select(c.id);fit(c)}})}
+  bindList();$('#m-q').oninput=function(){$('#m-list').innerHTML=mList(this.value);bindList()};
   [].forEach.call(mc.querySelectorAll('[data-ip]'),function(r){r.onclick=function(){menu.classList.remove('show');var m=imps.filter(function(o){return o.id===+r.getAttribute('data-ip')})[0];if(m){var q=toXZ(m.lat,m.lon);flyTo(q[0],q[1],Math.max(minDist(),Math.max(m.w,m.l)*3));selectImp(m.id)}}});
   [].forEach.call(mc.querySelectorAll('#m-cm button'),function(b){b.onclick=function(){setCM(b.getAttribute('data-m'));[].forEach.call(mc.querySelectorAll('#m-cm button'),function(o){o.classList.toggle('on',o===b)})}});
   $('#m-lw').oninput=function(){LW=+this.value;try{localStorage.setItem('lw',LW)}catch(e){}dirty=true};
@@ -1039,11 +1052,15 @@ function renderArch(){
   $('#arch-s2').innerHTML=sumText()+(bad?' · <b style="color:#F2A33A">'+bad+' da controllare</b>':'');
   var L=$('#alist');
   if(!cond.length){L.innerHTML='<div class="aempty">Qui compariranno le condotte che disegni sulla mappa.<br>Tocca “Indietro” e scegli la mappa per iniziare.</div>';return}
-  L.innerHTML=cond.slice().sort(function(a,b){return a.name<b.name?-1:1}).map(function(c){return '<button class="ai" type="button" data-i="'+c.id+'"><i style="background:'+stateOf(c)+'"></i><div><b>'+esc(c.name)+'</b><span>'+Math.round(plen(c.xz))+' m'+(c.dia?' · Ø'+c.dia:'')+(c.mat?' · '+esc(c.mat):'')+(c.stato?' · '+c.stato:'')+'</span></div><em>Apri</em></button>'}).join('');
+  var qs=$('#a-q').value,qn=norm(qs),fl=cond.filter(function(c){return matchQ(c,qn)});
+  if(!fl.length){L.innerHTML='<div class="aempty">Nessuna via trovata per “'+esc(qs)+'”.</div>';return}
+  if(qn)$('#arch-s2').innerHTML=fl.length+(fl.length===1?' condotta trovata':' condotte trovate');
+  L.innerHTML=fl.slice().sort(function(a,b){return a.name<b.name?-1:1}).map(function(c){return '<button class="ai" type="button" data-i="'+c.id+'"><i style="background:'+stateOf(c)+'"></i><div><b>'+esc(c.name)+'</b><span>'+Math.round(plen(c.xz))+' m'+(c.dia?' · Ø'+c.dia:'')+(c.mat?' · '+esc(c.mat):'')+(c.stato?' · '+c.stato:'')+'</span></div><em>Apri</em></button>'}).join('');
   [].forEach.call(L.querySelectorAll('.ai'),function(r){r.onclick=function(){enter(false,+r.getAttribute('data-i'))}});
 }
 $('#go-map').onclick=function(){enter(false);setTimeout(backupNag,5000)};
-$('#go-arch').onclick=function(){setView('arch')};
+$('#a-q').oninput=renderArch;
+$('#go-arch').onclick=function(){$('#a-q').value='';setView('arch')};
 $('#arch-back').onclick=function(){setView('hub')};
 function backToMenu(){
   if(intro)return;select(null);
