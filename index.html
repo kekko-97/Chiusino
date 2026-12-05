@@ -414,7 +414,7 @@ function drawImpAt(m,qx,qz,sel,ghost){
   if(!P(qx,0,qz))return null;var cx=pj.x,cy=pj.y,r=(m.rot||0)*D2R,co=Math.cos(r),si=Math.sin(r);
   if(!P(qx+co,0,qz+si))return null;var ux=pj.x-cx,uy=pj.y-cy;
   if(!P(qx-si,0,qz+co))return null;var vx=pj.x-cx,vy=pj.y-cy,ppm=Math.hypot(ux,uy);if(!(ppm>0))return null;
-  var w=m.w,l=m.l,mn=Math.min(w,l),s=Math.max(12,Math.min(150,Math.max(w,l)*3.2))/(Math.max(w,l)*ppm),rad=Math.hypot(w,l)*.5*ppm*s;
+  var w=m.w,l=m.l,mn=Math.min(w,l),s=Math.max(8,Math.min(150,Math.max(w,l)*3.2)*(0.4+0.6*zt()))/(Math.max(w,l)*ppm),rad=Math.hypot(w,l)*.5*ppm*s;
   if(cx+rad<-10||cx-rad>W+10||cy+rad<-10||cy-rad>H+10)return null;
   var k=1/(ppm*s),hw=w/2,hl=l/2,big=mn*ppm*s>34,t=m.tipo;
   ctx.save();if(ghost)ctx.globalAlpha=.65;
@@ -464,7 +464,7 @@ function renderImp(m){
   var h='<button class="x" id="s-x" type="button" aria-label="Chiudi">✕</button><h2>'+esc(m.name)+'</h2><div class="sub">'+IMPN[m.tipo]+' · '+m.lat.toFixed(6)+', '+m.lon.toFixed(6)+'</div>';
   h+='<span class="lbl">Nome</span><input class="f" id="i-n" type="text" value="'+esc(m.name)+'">';
   h+='<span class="lbl">Tipo di impianto</span><select class="f" id="i-t"><option value="isf"'+(m.tipo==='isf'?' selected':'')+'>Sollevamento (ISF) all’aperto</option><option value="isfs"'+(m.tipo==='isfs'?' selected':'')+'>Sollevamento (ISF) interrato, con botola</option><option value="dep"'+(m.tipo==='dep'?' selected':'')+'>Depuratore / vasche</option></select>';
-  h+='<div class="info" style="margin-top:8px">Il simbolo resta della stessa grandezza a ogni zoom. Le misure qui sotto ne cambiano le proporzioni e la grandezza sulla mappa.</div>';
+  h+='<div class="info" style="margin-top:8px">Per spostarlo: tienilo premuto e trascinalo sulla mappa. Il simbolo è piccolo da lontano e si ingrandisce un po’ avvicinandoti; le misure qui sotto ne cambiano proporzioni e grandezza.</div>';
   h+=rg('i-w','Larghezza (m)',m.w,Math.max(60,Math.ceil(m.w*2)),.5)+rg('i-l','Lunghezza (m)',m.l,Math.max(100,Math.ceil(m.l*2)),.5);
   h+='<div class="row" style="margin-top:10px"><button class="btn" id="i-m" type="button">− 10%</button><button class="btn" id="i-p" type="button">+ 10%</button></div>';
   h+='<span class="lbl">Rotazione (°)</span><input class="f" id="i-r" type="range" min="0" max="355" step="5" value="'+(m.rot||0)+'">';
@@ -528,7 +528,8 @@ function nearOnCond(x,z,maxm){
   cond.forEach(function(c){for(var i=1;i<c.xz.length;i++){var a=c.xz[i-1],b=c.xz[i],dx=b[0]-a[0],dz=b[1]-a[1],L=dx*dx+dz*dz,t=L?((x-a[0])*dx+(z-a[1])*dz)/L:0;t=t<0?0:t>1?1:t;var qx=a[0]+t*dx,qz=a[1]+t*dz,d=Math.hypot(qx-x,qz-z);if(d<best){best=d;r={x:qx,z:qz,c:c}}}});
   return r;
 }
-function xr(){var t=(Math.log(6000)-Math.log(Math.max(120,cam.dist)))/(Math.log(6000)-Math.log(120));t=Math.max(0,Math.min(1,t));return 3+t*6.5}
+function zt(){var t=(Math.log(6000)-Math.log(Math.max(120,cam.dist)))/(Math.log(6000)-Math.log(120));return Math.max(0,Math.min(1,t))}
+function xr(){return 3+zt()*6.5}
 function drawX(x,y,st,sel,ghost){
   var r=xr();ctx.save();if(ghost)ctx.globalAlpha=.7;ctx.lineCap='round';
   if(sel){ctx.beginPath();ctx.arc(x,y,r+5,0,6.283);ctx.lineWidth=3;ctx.strokeStyle='#F2A33A';ctx.stroke()}
@@ -566,7 +567,7 @@ function renderGua(m){
   var dl=$('#g-del');dl.onclick=function(){if(dl.getAttribute('data-ok')!=='1'){dl.setAttribute('data-ok','1');dl.textContent='Tocca ancora per eliminare';return}gua=gua.filter(function(o){return o.id!==m.id});saveGua();select(null);toast('Guasto eliminato')};
 }
 function guaFeat(m){var c=byId(m.cond);return {type:'Feature',properties:{tipo:'guasto',tipo_guasto:m.tipo,stato:m.stato,data:m.data||null,nota:m.note||null,condotta:c?c.name:null},geometry:{type:'Point',coordinates:[m.lon,m.lat]}}}
-var APPV='5 dic · v32';
+var APPV='5 dic · v33';
 (function(){function lg(m){try{var a=JSON.parse(localStorage.getItem('errlog')||'[]');a.push(new Date().toLocaleTimeString('it-IT')+' '+String(m).slice(0,160));localStorage.setItem('errlog',JSON.stringify(a.slice(-6)))}catch(e){}}
 window.addEventListener('error',function(e){lg((e.message||'errore')+(e.lineno?' @'+e.lineno:''))});
 window.addEventListener('unhandledrejection',function(e){lg('promise: '+(e.reason&&e.reason.message||e.reason))})})();
@@ -663,6 +664,7 @@ requestAnimationFrame(frame);
 /* ---------- gesti ---------- */
 var TL=1;try{TL=+localStorage.getItem('tl');if(isNaN(TL))TL=1}catch(e){}
 var TM=[1,1.5,2.1],tapFx=null;
+var dragT=null,dragMv=0;
 var ptrs={},g0=null,moved=0,tdown=0,rotMode=false,inertia=null,lastI=0,vel={x:0,y:0,t:0};
 function panBy(dx,dy){var s=cam.dist/B.F,sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw),k=s/Math.max(.3,Math.sin(cam.elev));cam.tx+=-cy*dx*s+(-sy)*dy*k;cam.tz+=sy*dx*s+(-cy)*dy*k;dirty=true}
 function zoomAt(f,mx,my){setBasis();var g=rayGround(mx,my),ax=g.x,az=g.z;cam.dist=Math.max(minDist(),Math.min(30000,cam.dist*f));setBasis();var g2=rayGround(mx,my);cam.tx+=ax-g2.x;cam.tz+=az-g2.z;dirty=true}
@@ -673,10 +675,12 @@ cv.addEventListener('pointerdown',function(e){
   if(e.pointerType==='mouse'&&(e.button===2||e.ctrlKey)){rotMode=true}
   cv.setPointerCapture(e.pointerId);ptrs[e.pointerId]={x:e.clientX,y:e.clientY};var a=plist();
   if(a.length===1){moved=0;tdown=Date.now();inertia=null;vel={x:0,y:0,t:performance.now()}}
+  dragT=(a.length===1&&!drawing&&!viewMode)?hitSel(e.clientX,e.clientY):null;dragMv=0;
   if(a.length===2)g0={d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),an:Math.atan2(a[1].y-a[0].y,a[1].x-a[0].x),my:(a[0].y+a[1].y)/2};
 });
 cv.addEventListener('pointermove',function(e){
   var p=ptrs[e.pointerId];if(!p)return;var dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;var a=plist();
+  if(dragT&&a.length===1){dragMv+=Math.abs(dx)+Math.abs(dy);if(dragMv>=6){moved=99;doDrag(e.clientX,e.clientY)}return}
   if(rotMode&&a.length===1){cam.yaw+=dx*.005;moved=99;dirty=true;syncTilt();return}
   if(a.length===1){moved+=Math.abs(dx)+Math.abs(dy);if(moved<(7+TL*4))return;var nt=performance.now(),dtv=Math.max(1,nt-vel.t);vel.x=vel.x*.6+dx/dtv*.4;vel.y=vel.y*.6+dy/dtv*.4;vel.t=nt;panBy(dx,dy)}
   else if(a.length===2&&g0){
@@ -687,12 +691,30 @@ cv.addEventListener('pointermove',function(e){
 });
 cv.addEventListener('pointerup',function(e){
   var was=ptrs[e.pointerId];delete ptrs[e.pointerId];g0=null;rotMode=false;if(intro)return;
+  if(dragT){var dt=dragT;dragT=null;if(dragMv>=6){endDrag(dt);return}}
   if(was&&!Object.keys(ptrs).length&&moved<(9+TL*5)&&Date.now()-tdown<(550+TL*200))tap(e.clientX,e.clientY);
   else if(was&&!Object.keys(ptrs).length&&moved>=9&&!rotMode&&performance.now()-vel.t<90&&Math.hypot(vel.x,vel.y)>.12){inertia={vx:vel.x,vy:vel.y};lastI=performance.now()}
 });
-cv.addEventListener('pointercancel',function(e){delete ptrs[e.pointerId];g0=null});
+cv.addEventListener('pointercancel',function(e){delete ptrs[e.pointerId];g0=null;dragT=null});
 cv.addEventListener('wheel',function(e){e.preventDefault();if(intro)return;zoomAt(Math.exp(e.deltaY*.0012),e.clientX,e.clientY)},{passive:false});
 
+function hitSel(x,y){
+  var o=null,k=null;
+  if(selImp!=null){var h=impHit(x,y,1.2);if(h===selImp){k='i';o=imps.filter(function(m){return m.id===h})[0]}}
+  else if(selGua!=null){var h2=guaHit(x,y,1.2);if(h2===selGua){k='g';o=gua.filter(function(m){return m.id===h2})[0]}}
+  else if(selChi!=null){var bd=26;chiScr.forEach(function(m){if(m.id===selChi&&Math.hypot(x-m.x,y-m.y)<bd){k='c';o=chi.filter(function(q){return q.id===m.id})[0]}})}
+  if(!o)return null;
+  var gw=rayGround(x,y),q=toXZ(o.lat,o.lon);return {k:k,o:o,ox:q[0]-gw.x,oz:q[1]-gw.z};
+}
+function doDrag(x,y){
+  var d=dragT,gw=rayGround(x,y),nx=gw.x+d.ox,nz=gw.z+d.oz;
+  if(d.k==='g'){var r=nearOnCond(nx,nz,Math.max(8,cam.dist*.04));if(r){nx=r.x;nz=r.z;d.o.cond=r.c.id}else d.o.cond=null}
+  var ll=toLL(nx,nz);d.o.lat=Math.round(ll[0]*1e7)/1e7;d.o.lon=Math.round(ll[1]*1e7)/1e7;dirty=true;
+}
+function endDrag(d){
+  if(d.k==='i'){saveImp();renderImp(d.o)}else if(d.k==='g'){saveGua();renderGua(d.o)}else{saveChi();renderChi(d.o)}
+  dirty=true;toast('Spostato');
+}
 function pickCond(x,y,rr){
   var best=rr||24*TM[TL],bi=null;
   for(var id in scr){var p=scr[id];if(!p)continue;
@@ -1147,7 +1169,7 @@ kvGet('chi').catch(function(){return null}).then(function(C){var C2=null;try{C2=
   dirty=true});
 syncTilt();
 document.getElementById('leg').onclick=function(){setCM(CM==='len'?'imp':CM==='imp'?'dia':CM==='dia'?'stato':'len')};renderLeg();
-window.__t={select:select,importGeo:importGeo,get gua(){return gua},selectGua:selectGua,get imps(){return imps},selectImp:selectImp,cam:cam,get cond(){return cond},get sel(){return sel},P:P,setBasis:setBasis,rayGround:rayGround,tap:tap,startDraw:startDraw,flyTo:flyTo,touch:function(){dirty=true}};
+window.__t={get impScr(){return impScr},select:select,importGeo:importGeo,get gua(){return gua},selectGua:selectGua,get imps(){return imps},selectImp:selectImp,cam:cam,get cond(){return cond},get sel(){return sel},P:P,setBasis:setBasis,rayGround:rayGround,tap:tap,startDraw:startDraw,flyTo:flyTo,touch:function(){dirty=true}};
 if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register('sw.js').catch(function(){});
 })();
 </script>
