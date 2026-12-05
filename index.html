@@ -407,7 +407,7 @@ function drawImpAt(m,qx,qz,sel,ghost){
   if(!P(qx,0,qz))return null;var cx=pj.x,cy=pj.y,r=(m.rot||0)*D2R,co=Math.cos(r),si=Math.sin(r);
   if(!P(qx+co,0,qz+si))return null;var ux=pj.x-cx,uy=pj.y-cy;
   if(!P(qx-si,0,qz+co))return null;var vx=pj.x-cx,vy=pj.y-cy,ppm=Math.hypot(ux,uy);if(!(ppm>0))return null;
-  var w=m.w,l=m.l,mn=Math.min(w,l),s=Math.max(20,Math.min(150,Math.max(w,l)*3.2))/(Math.max(w,l)*ppm),rad=Math.hypot(w,l)*.5*ppm*s;
+  var w=m.w,l=m.l,mn=Math.min(w,l),s=Math.max(12,Math.min(150,Math.max(w,l)*3.2))/(Math.max(w,l)*ppm),rad=Math.hypot(w,l)*.5*ppm*s;
   if(cx+rad<-10||cx-rad>W+10||cy+rad<-10||cy-rad>H+10)return null;
   var k=1/(ppm*s),hw=w/2,hl=l/2,big=mn*ppm*s>34,t=m.tipo;
   ctx.save();if(ghost)ctx.globalAlpha=.65;
@@ -521,20 +521,21 @@ function nearOnCond(x,z,maxm){
   cond.forEach(function(c){for(var i=1;i<c.xz.length;i++){var a=c.xz[i-1],b=c.xz[i],dx=b[0]-a[0],dz=b[1]-a[1],L=dx*dx+dz*dz,t=L?((x-a[0])*dx+(z-a[1])*dz)/L:0;t=t<0?0:t>1?1:t;var qx=a[0]+t*dx,qz=a[1]+t*dz,d=Math.hypot(qx-x,qz-z);if(d<best){best=d;r={x:qx,z:qz,c:c}}}});
   return r;
 }
+function xr(){var t=(Math.log(6000)-Math.log(Math.max(120,cam.dist)))/(Math.log(6000)-Math.log(120));t=Math.max(0,Math.min(1,t));return 3+t*6.5}
 function drawX(x,y,st,sel,ghost){
-  var r=11;ctx.save();if(ghost)ctx.globalAlpha=.7;ctx.lineCap='round';
-  if(sel){ctx.beginPath();ctx.arc(x,y,r+7,0,6.283);ctx.lineWidth=3;ctx.strokeStyle='#F2A33A';ctx.stroke()}
+  var r=xr();ctx.save();if(ghost)ctx.globalAlpha=.7;ctx.lineCap='round';
+  if(sel){ctx.beginPath();ctx.arc(x,y,r+5,0,6.283);ctx.lineWidth=3;ctx.strokeStyle='#F2A33A';ctx.stroke()}
   ctx.beginPath();
   if(st==='Risanato'){ctx.moveTo(x-r*.8,y+r*.05);ctx.lineTo(x-r*.2,y+r*.7);ctx.lineTo(x+r*.85,y-r*.7)}
   else{ctx.moveTo(x-r,y-r);ctx.lineTo(x+r,y+r);ctx.moveTo(x+r,y-r);ctx.lineTo(x-r,y+r)}
-  ctx.lineWidth=8;ctx.strokeStyle='rgba(255,255,255,.95)';ctx.stroke();
-  ctx.lineWidth=4.4;ctx.strokeStyle=gcol(st);ctx.stroke();ctx.restore();
+  ctx.lineWidth=Math.max(3,r*.75);ctx.strokeStyle='rgba(255,255,255,.95)';ctx.stroke();
+  ctx.lineWidth=Math.max(1.7,r*.4);ctx.strokeStyle=gcol(st);ctx.stroke();ctx.restore();
 }
 function drawGua(){
   guaScr=[];
   gua.forEach(function(g){var q=toXZ(g.lat,g.lon);if(!P(q[0],0,q[1]))return;var x=pj.x,y=pj.y;if(x<-20||x>W+20||y<-20||y>H+20)return;drawX(x,y,g.stato,g.id===selGua,false);guaScr.push({id:g.id,x:x,y:y})});
 }
-function guaHit(x,y){var b=null,bd=22;guaScr.forEach(function(o){var d=Math.hypot(x-o.x,y-o.y);if(d<bd){bd=d;b=o.id}});return b}
+function guaHit(x,y){var b=null,bd=Math.max(16,xr()+10);guaScr.forEach(function(o){var d=Math.hypot(x-o.x,y-o.y);if(d<bd){bd=d;b=o.id}});return b}
 function saveGua(){if(!loaded)return;try{localStorage.setItem('gua_v1',JSON.stringify(gua))}catch(e){}kvSet('gua',gua).catch(function(){})}
 function guaInfo(c){var l=gua.filter(function(g){return g.cond===c.id});if(!l.length)return '';var o=l.filter(function(g){return g.stato!=='Risanato'}).length;return '<br>Guasti segnalati: <b>'+l.length+'</b>'+(o?' · <b style="color:#ef6a5b">'+o+' da risanare</b>':' · tutti risanati')}
 function selectGua(id){sel=null;selChi=null;selImp=null;selGua=id;dirty=true;var m=gua.filter(function(o){return o.id===id})[0];if(!m){selGua=null;sheetEl.classList.remove('show');return}renderGua(m);sheetEl.classList.add('show')}
@@ -558,7 +559,7 @@ function renderGua(m){
   var dl=$('#g-del');dl.onclick=function(){if(dl.getAttribute('data-ok')!=='1'){dl.setAttribute('data-ok','1');dl.textContent='Tocca ancora per eliminare';return}gua=gua.filter(function(o){return o.id!==m.id});saveGua();select(null);toast('Guasto eliminato')};
 }
 function guaFeat(m){var c=byId(m.cond);return {type:'Feature',properties:{tipo:'guasto',tipo_guasto:m.tipo,stato:m.stato,data:m.data||null,nota:m.note||null,condotta:c?c.name:null},geometry:{type:'Point',coordinates:[m.lon,m.lat]}}}
-var APPV='5 dic · v30';
+var APPV='5 dic · v31';
 (function(){function lg(m){try{var a=JSON.parse(localStorage.getItem('errlog')||'[]');a.push(new Date().toLocaleTimeString('it-IT')+' '+String(m).slice(0,160));localStorage.setItem('errlog',JSON.stringify(a.slice(-6)))}catch(e){}}
 window.addEventListener('error',function(e){lg((e.message||'errore')+(e.lineno?' @'+e.lineno:''))});
 window.addEventListener('unhandledrejection',function(e){lg('promise: '+(e.reason&&e.reason.message||e.reason))})})();
