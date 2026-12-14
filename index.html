@@ -187,7 +187,42 @@ try{snapRoads=localStorage.getItem('snap')!=='0';base=localStorage.getItem('base
 try{var e0=+localStorage.getItem('ex');if(e0)EX=e0;showNames=localStorage.getItem('names')!=='0'}catch(e){}
 function mk(pts){return pts.map(function(p){return toXZ(p[0],p[1])})}
 var loaded=false;
-function plain(){return cond.map(function(c){return {id:c.id,name:c.name,pts:c.pts,dia:c.dia,mat:c.mat,prof:c.prof,note:c.note,stato:c.stato||''}})}
+function plain(){return cond.map(function(c){return {id:c.id,name:c.name,pts:c.pts,dia:c.dia,mat:c.mat,prof:c.prof,note:c.note,stato:c.stato||'',tipo:c.tipo||''}})}
+
+/* ---------- copie automatiche nel telefono ---------- */
+var SNAPK='snaps',SNAPMAX=8;
+function hsh(t){var h=5381;for(var i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return h+':'+t.length}
+function snapNow(why){
+  if(!loaded)return Promise.resolve();
+  var sig;try{sig=JSON.stringify({c:plain(),h:chi,i:imps,g:gua})}catch(e){return Promise.resolve()}
+  var o=JSON.parse(sig);o.t=Date.now();o.why=why||'automatica';o.sig=hsh(sig);
+  return kvGet(SNAPK).catch(function(){return []}).then(function(a){
+    a=Array.isArray(a)?a:[];
+    if(a.length&&a[0].sig===o.sig)return;
+    a.unshift(o);if(a.length>SNAPMAX)a.length=SNAPMAX;
+    return kvSet(SNAPK,a)}).catch(function(){})
+}
+function snapIfOld(){
+  kvGet(SNAPK).catch(function(){return []}).then(function(a){
+    if(!Array.isArray(a)||!a.length||Date.now()-a[0].t>12*36e5)snapNow('automatica')}).catch(function(){})
+}
+function renderSnaps(){
+  var box=$('#m-snaps');if(!box)return;
+  kvGet(SNAPK).catch(function(){return []}).then(function(a){
+    a=Array.isArray(a)?a:[];
+    if(!a.length){box.textContent='Ancora nessuna. Se ne crea una ogni giorno e prima di ogni eliminazione o importazione.';return}
+    box.innerHTML=a.map(function(o,k){
+      var d=new Date(o.t),when=d.toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+      return '<div class="li" style="align-items:center;gap:8px"><div style="flex:1;min-width:0"><b style="color:var(--fg)">'+esc(when)+'</b> · '+esc(o.why)+'<br>'+(o.c?o.c.length:0)+' condotte · '+(o.i?o.i.length:0)+' impianti · '+(o.g?o.g.length:0)+' guasti</div><button class="btn" type="button" data-sn="'+k+'" style="width:auto;padding:0 14px;margin:0;height:38px">Ripristina</button></div>'}).join('');
+    [].forEach.call(box.querySelectorAll('[data-sn]'),function(b){b.onclick=function(){
+      if(b.getAttribute('data-ok')!=='1'){b.setAttribute('data-ok','1');b.textContent='Tocca ancora';return}
+      var o=a[+b.getAttribute('data-sn')];if(!o)return;
+      snapNow('prima del ripristino').then(function(){
+        cond=(o.c||[]).map(function(c){c.xz=mk(c.pts);return c});chi=o.h||[];imps=o.i||[];gua=o.g||[];
+        save();saveChi();saveImp();saveGua();recompute();select(null);dirty=true;
+        toast('Ripristinata copia: '+cond.length+' condotte');renderSnaps()})}})
+  })
+}
 function save(){
   if(!loaded)return;
   var data=plain(),js=JSON.stringify(data);
@@ -493,7 +528,7 @@ function renderImp(m){
   if($('#i-pf'))$('#i-pf').onchange=function(){m.prof=this.value;saveImp()};
   $('#i-z').onclick=function(){flyTo(q[0],q[1],Math.max(minDist(),Math.max(m.w,m.l)*3))};
   $('#i-mv').onclick=function(){var ll=toLL(cam.tx,cam.tz);m.lat=Math.round(ll[0]*1e7)/1e7;m.lon=Math.round(ll[1]*1e7)/1e7;saveImp();renderImp(m);dirty=true;toast('Impianto spostato al centro della mappa')};
-  var dl=$('#i-del');dl.onclick=function(){if(dl.getAttribute('data-ok')!=='1'){dl.setAttribute('data-ok','1');dl.textContent='Tocca ancora per eliminare';return}imps=imps.filter(function(o){return o.id!==m.id});saveImp();select(null);toast('Impianto eliminato')};
+  var dl=$('#i-del');dl.onclick=function(){if(dl.getAttribute('data-ok')!=='1'){dl.setAttribute('data-ok','1');dl.textContent='Tocca ancora per eliminare';return}snapNow('prima di eliminare');imps=imps.filter(function(o){return o.id!==m.id});saveImp();select(null);toast('Impianto eliminato')};
 }
 function impFeat(m){return {type:'Feature',properties:{tipo:'impianto',sottotipo:m.tipo,nome:m.name,larghezza_m:m.w,lunghezza_m:m.l,rotazione_gradi:m.rot||0,indirizzo:m.addr||null,pompe:m.pompe||null,potenza:m.pot||null,profondita_m:(m.prof===''||m.prof==null)?null:+m.prof,stato:m.stato||null,nota:m.note||null},geometry:{type:'Point',coordinates:[m.lon,m.lat]}}}
 function renderLeg(){
@@ -564,10 +599,10 @@ function renderGua(m){
   $('#g-z').onclick=function(){flyTo(q[0],q[1],Math.max(minDist(),60))};
   $('#g-mv').onclick=function(){var r=nearOnCond(cam.tx,cam.tz,Math.max(8,cam.dist*.05)),x=r?r.x:cam.tx,z=r?r.z:cam.tz,ll=toLL(x,z);m.lat=Math.round(ll[0]*1e7)/1e7;m.lon=Math.round(ll[1]*1e7)/1e7;m.cond=r?r.c.id:null;saveGua();renderGua(m);dirty=true;toast('Guasto spostato')};
   if($('#g-c'))$('#g-c').onclick=function(){select(c.id);fit(c)};
-  var dl=$('#g-del');dl.onclick=function(){if(dl.getAttribute('data-ok')!=='1'){dl.setAttribute('data-ok','1');dl.textContent='Tocca ancora per eliminare';return}gua=gua.filter(function(o){return o.id!==m.id});saveGua();select(null);toast('Guasto eliminato')};
+  var dl=$('#g-del');dl.onclick=function(){if(dl.getAttribute('data-ok')!=='1'){dl.setAttribute('data-ok','1');dl.textContent='Tocca ancora per eliminare';return}snapNow('prima di eliminare');gua=gua.filter(function(o){return o.id!==m.id});saveGua();select(null);toast('Guasto eliminato')};
 }
 function guaFeat(m){var c=byId(m.cond);return {type:'Feature',properties:{tipo:'guasto',tipo_guasto:m.tipo,stato:m.stato,data:m.data||null,nota:m.note||null,condotta:c?c.name:null},geometry:{type:'Point',coordinates:[m.lon,m.lat]}}}
-var APPV='5 dic · v33';
+var APPV='14 dic · v34';
 (function(){function lg(m){try{var a=JSON.parse(localStorage.getItem('errlog')||'[]');a.push(new Date().toLocaleTimeString('it-IT')+' '+String(m).slice(0,160));localStorage.setItem('errlog',JSON.stringify(a.slice(-6)))}catch(e){}}
 window.addEventListener('error',function(e){lg((e.message||'errore')+(e.lineno?' @'+e.lineno:''))});
 window.addEventListener('unhandledrejection',function(e){lg('promise: '+(e.reason&&e.reason.message||e.reason))})})();
@@ -767,7 +802,7 @@ function renderChi(m){
   $('#c-st').onchange=function(){m.stato=this.value;saveChi();dirty=true};
   $('#c-t').onchange=function(){m.note=this.value;saveChi()};
   $('#c-zoom').onclick=function(){flyTo(q[0],q[1],90)};
-  var dl=$('#c-del');dl.onclick=function(){if(dl.getAttribute('data-ok')!=='1'){dl.setAttribute('data-ok','1');dl.textContent='Tocca ancora per eliminare';return}chi=chi.filter(function(o){return o.id!==m.id});saveChi();select(null);toast('Pozzetto eliminato')};
+  var dl=$('#c-del');dl.onclick=function(){if(dl.getAttribute('data-ok')!=='1'){dl.setAttribute('data-ok','1');dl.textContent='Tocca ancora per eliminare';return}snapNow('prima di eliminare');chi=chi.filter(function(o){return o.id!==m.id});saveChi();select(null);toast('Pozzetto eliminato')};
 }
 function renderSheet(){
   var c=byId(sel);if(!c){sheetEl.classList.remove('show');return}
@@ -799,7 +834,7 @@ function renderSheet(){
   $('#s-next').onclick=function(){startDraw(c)};
   var dl=$('#s-del');dl.onclick=function(){
     if(dl.getAttribute('data-ok')!=='1'){dl.setAttribute('data-ok','1');dl.textContent='Tocca ancora per eliminare';return}
-    cond=cond.filter(function(o){return o.id!==c.id});save();recompute();select(null);toast('Condotta eliminata')};
+    snapNow('prima di eliminare');cond=cond.filter(function(o){return o.id!==c.id});save();recompute();select(null);toast('Condotta eliminata')};
 }
 function fit(c){
   var mnx=1e9,mxx=-1e9,mnz=1e9,mxz=-1e9;c.xz.forEach(function(p){mnx=Math.min(mnx,p[0]);mxx=Math.max(mxx,p[0]);mnz=Math.min(mnz,p[1]);mxz=Math.max(mxz,p[1])});
@@ -1024,9 +1059,9 @@ function openMenu(){
   h+='<span class="lbl">Guasti ('+gua.length+')</span>';
   (function(){var o=gua.filter(function(g){return g.stato==='Da risanare'}).length,w=gua.filter(function(g){return g.stato==='In lavorazione'}).length,k=gua.length-o-w;
     h+=gua.length?'<div style="color:var(--muted);font-size:13px;margin-bottom:4px"><b style="color:#ef6a5b">'+o+' da risanare</b> · <b style="color:#F2A33A">'+w+' in lavorazione</b> · <b style="color:#3ecf6e">'+k+' risanati</b></div>'+gua.slice().sort(function(a,b){return GSTATI.indexOf(a.stato)-GSTATI.indexOf(b.stato)}).map(function(g){var c=byId(g.cond);return '<div class="li" data-g="'+g.id+'"><div><span style="color:'+gcol(g.stato)+'">✕</span> '+esc(g.tipo)+' · '+esc(c?c.name:'—')+'</div><span>'+esc(g.stato)+'</span></div>'}).join(''):'<div style="color:var(--muted);font-size:14px">Nessuno. Col tasto + in basso a destra scegli “Guasto” e metti la X rossa sulla condotta rotta.</div>'})();
-  h+='<span class="lbl">Dati</span><div style="font-size:13.5px;margin-bottom:8px">'+bkText()+'</div><button class="btn" id="m-exp" type="button">Esporta copia di sicurezza</button><button class="btn" id="m-imp" type="button">Importa</button><input id="m-file" type="file" accept=".json,.geojson,application/json" hidden>';
+  h+='<span class="lbl">Dati</span><div style="font-size:13.5px;margin-bottom:8px">'+bkText()+'</div><button class="btn" id="m-exp" type="button">Esporta copia di sicurezza</button><button class="btn" id="m-imp" type="button">Importa</button><input id="m-file" type="file" accept=".json,.geojson,application/json" hidden><span class="lbl">Copie automatiche nel telefono</span><div id="m-snaps" style="font-size:13.5px;color:var(--muted)">…</div>';
   h='<div style="display:flex;justify-content:space-between;align-items:center;position:sticky;top:-18px;background:var(--panel);padding:6px 0 10px;z-index:2"><h3 style="margin:0;font-size:24px">Impostazioni</h3><button class="chips-x" id="m-close" type="button" style="height:40px;border-radius:20px;border:1px solid var(--line);background:var(--panel2);color:var(--fg);font:600 14px/1 inherit;padding:0 16px">✕ Chiudi</button></div>'+hs+h;
-  mc.innerHTML=h;menu.classList.add('full');menu.classList.add('show');
+  mc.innerHTML=h;menu.classList.add('full');menu.classList.add('show');renderSnaps();
   $('#m-close').onclick=function(){menu.classList.remove('show')};
   function chipsOf(id,fn){[].forEach.call(mc.querySelectorAll('#'+id+' button'),function(b){b.onclick=function(){fn(b.getAttribute('data-v'));[].forEach.call(mc.querySelectorAll('#'+id+' button'),function(o){o.classList.toggle('on',o===b)})}})}
   chipsOf('m-md',function(v){if((v==='1')!==viewMode)$('#b-mode').click()});
@@ -1053,7 +1088,7 @@ function exportGeo(){
   else{var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},500)}
 }
 function importGeo(g){
-  var n=0,dup=0,np=0,ni=0,ng=0;
+  snapNow('prima di importare');var n=0,dup=0,np=0,ni=0,ng=0;
   function same(a,b,c,d){return Math.abs(a-c)<2e-6&&Math.abs(b-d)<2e-6}
   (g.features||[]).forEach(function(f){
     var G=f.geometry,pp=f.properties||{};if(!G)return;
@@ -1162,7 +1197,7 @@ function lsLoad(){try{var a=JSON.parse(localStorage.getItem('cond_v1'));return A
 kvGet('chi').catch(function(){return null}).then(function(C){var C2=null;try{C2=JSON.parse(localStorage.getItem('chi_v1'))}catch(e){}if(!Array.isArray(C))C=null;if(!Array.isArray(C2))C2=null;chi=(C&&C2)?(C2.length>C.length?C2:C):(C||C2||[])}).then(function(){return kvGet('imp').catch(function(){return null}).then(function(I){var I2=null;try{I2=JSON.parse(localStorage.getItem('imp_v1'))}catch(e){}if(!Array.isArray(I))I=null;if(!Array.isArray(I2))I2=null;imps=(I&&I2)?(I2.length>I.length?I2:I):(I||I2||[])})}).then(function(){return kvGet('gua').catch(function(){return null}).then(function(I){var I2=null;try{I2=JSON.parse(localStorage.getItem('gua_v1'))}catch(e){}if(!Array.isArray(I))I=null;if(!Array.isArray(I2))I2=null;gua=(I&&I2)?(I2.length>I.length?I2:I):(I||I2||[])})}).then(function(){return kvGet('cond')}).catch(function(){return null}).then(function(L){
   var B2=lsLoad();if(!Array.isArray(L))L=null;
   var use=(L&&B2)?(B2.length>L.length?B2:L):(L||B2||[]);
-  cond=use.map(function(c){c.xz=mk(c.pts);return c});recompute();loaded=true;
+  cond=use.map(function(c){c.xz=mk(c.pts);return c});recompute();loaded=true;setTimeout(snapIfOld,5000);
   if(cond.length){toast(cond.length+(cond.length===1?' condotta salvata':' condotte salvate'));save()}
   else{var n=0;try{n=+localStorage.getItem('cond_n')||0}catch(e){}if(n>0)toast('Attenzione: le condotte salvate non si trovano più')}
   try{if(sessionStorage.getItem('in')==='1')enter(true)}catch(e){}
