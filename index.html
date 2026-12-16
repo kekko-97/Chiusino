@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b1216">
 <title>Reti Taranto</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="preconnect" href="https://server.arcgisonline.com" crossorigin>
+<link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
 <link rel="dns-prefetch" href="https://overpass-api.de">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -105,6 +105,10 @@ body:not(.intro) .top,body:not(.intro) .fab,body:not(.intro) .fab2,body:not(.int
 .li span{color:var(--muted);text-align:right}
 .leg{position:fixed;left:calc(12px + var(--sa-l));bottom:calc(88px + var(--sa-b));background:rgba(14,22,28,.86);border:1px solid var(--line);border-radius:12px;padding:7px 10px;font-size:11.5px;line-height:1.55;color:var(--fg);z-index:3;max-width:60vw}
 .leg b{display:block;font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:1px}
+.sws{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 4px}.sw{width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.16);padding:0;flex:none}.sw.on{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.3)}
+.fab3{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(22px + var(--sa-b));height:54px;border-radius:27px;border:0;background:var(--amber);color:#221605;font:700 16px/1 inherit;padding:0 22px;display:none;align-items:center;gap:8px;box-shadow:0 6px 22px rgba(0,0,0,.45);z-index:6}
+.fab3.armed{background:#5FD4E6;color:#06202a}
+body.alc .fab3{display:flex}body.alc .fab,body.alc .fab2{display:none!important}body.intro .fab3,body.view .fab3{display:none!important}
 .leg i{display:inline-block;width:18px;height:4px;border-radius:2px;margin-right:7px;vertical-align:middle}
 body.intro .leg,body.drw .leg{display:none}
 body.view .fab,body.view .fab2{display:none!important}
@@ -140,8 +144,8 @@ input[type=range].f{padding:0;height:34px;accent-color:#F2A33A}
   <button class="rb" id="b-menu" type="button" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </div>
 <button class="fab2" id="fab2" type="button" aria-label="Aggiungi pozzetto o impianto"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M12 8v8M8 12h8"/></svg></button>
+<button class="fab3" id="fab3" type="button">+ Civico</button>
 <button class="fab" id="fab" type="button"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Disegna condotta</button>
-<div class="leg" id="leg"></div>
 <div class="attr">Immagini © Esri, Maxar, Earthstar Geographics</div>
 <div class="banner" id="banner"><b id="bn-t"></b><span id="bn-s"></span><div class="row"><button class="go" id="bn-pt" type="button">+ Punto</button><button class="go" id="bn-poz" type="button">+ Pozzetto</button></div><div class="row"><button id="bn-undo" type="button">Indietro</button><button id="bn-cancel" type="button">Annulla</button><button id="bn-snap" type="button">Strada ✓</button><button class="go" id="bn-ok" type="button">Fine</button></div></div>
 <div class="sheet" id="sheet"></div>
@@ -149,6 +153,7 @@ input[type=range].f{padding:0;height:34px;accent-color:#F2A33A}
 <div class="pn p-start"><small>Taranto</small><h1>Reti fognarie</h1><p>La rete sotto la città, strada per strada.</p><button class="go" id="enter" type="button">Entra</button></div>
 <div class="pn p-hub"><small>Taranto</small><h2>Cosa vuoi fare?</h2>
 <button class="cb pr" id="go-map" type="button"><b>Mappa di Taranto</b><span>Vola sulla città e disegna le condotte</span></button>
+<button class="cb" id="go-alc" type="button"><b>Allacci fognari</b><span id="alc-sum">Civici e allacci · mappa separata</span></button>
 <button class="cb" id="go-arch" type="button"><b>Archivio condotte</b><span id="arch-sum">Nessuna condotta ancora</span></button></div>
 <div class="pn p-arch"><div class="ah"><button class="bk" id="arch-back" type="button" aria-label="Indietro">‹</button><h2>Archivio condotte</h2></div><div class="asum" id="arch-s2"></div><div class="atabs" id="a-tabs"></div><input class="sbar" id="a-q" type="search" placeholder="Cerca una via… es. Principe Amedeo" autocomplete="off" autocapitalize="off" autocorrect="off"><div class="alist" id="alist"></div></div>
 </div>
@@ -180,21 +185,22 @@ function latTile(lat,z){var r=lat*D2R;return (1-Math.log(Math.tan(r)+1/Math.cos(
 var last={dia:'',mat:''};try{last=JSON.parse(localStorage.getItem('last'))||last}catch(e){}
 var PZ=1;try{PZ=+localStorage.getItem('pz')||1}catch(e){}
 var gua=[],selGua=null,guaScr=[];
-var imps=[],selImp=null,impScr=[],cnt={},CM='len',LW=1;try{CM=localStorage.getItem('cmode')||'len';LW=+localStorage.getItem('lw')||1}catch(e){}
+var alc=[],selAlc=null,alcScr=[],LAY='rete',alcAdd=false,lastVia='';
+var imps=[],selImp=null,impScr=[],cnt={},LW=1;try{LW=+localStorage.getItem('lw')||1}catch(e){}
 var cond=[]; // {id,name,pts:[[lat,lon]],xz:[[x,z]],dia,mat,prof,note}
-var base='sat',sel=null,drawing=null,loc=null,EX=15,showNames=true,chi=[],selChi=null,roads=[],snapRoads=true,hintShown=false;
-try{snapRoads=localStorage.getItem('snap')!=='0';base=localStorage.getItem('base')==='map'?'map':'sat'}catch(e){}
+var base='map',sel=null,drawing=null,loc=null,EX=15,showNames=true,chi=[],selChi=null,roads=[],snapRoads=true,hintShown=false;
+try{snapRoads=localStorage.getItem('snap')!=='0';base='map';localStorage.setItem('base','map')}catch(e){}
 try{var e0=+localStorage.getItem('ex');if(e0)EX=e0;showNames=localStorage.getItem('names')!=='0'}catch(e){}
 function mk(pts){return pts.map(function(p){return toXZ(p[0],p[1])})}
 var loaded=false;
-function plain(){return cond.map(function(c){return {id:c.id,name:c.name,pts:c.pts,dia:c.dia,mat:c.mat,prof:c.prof,note:c.note,stato:c.stato||'',tipo:c.tipo||''}})}
+function plain(){return cond.map(function(c){return {id:c.id,name:c.name,pts:c.pts,dia:c.dia,mat:c.mat,prof:c.prof,note:c.note,stato:c.stato||'',tipo:c.tipo||'',col:(c.col===''||c.col==null)?'':+c.col}})}
 
 /* ---------- copie automatiche nel telefono ---------- */
 var SNAPK='snaps',SNAPMAX=8;
 function hsh(t){var h=5381;for(var i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return h+':'+t.length}
 function snapNow(why){
   if(!loaded)return Promise.resolve();
-  var sig;try{sig=JSON.stringify({c:plain(),h:chi,i:imps,g:gua})}catch(e){return Promise.resolve()}
+  var sig;try{sig=JSON.stringify({c:plain(),h:chi,i:imps,g:gua,a:alc})}catch(e){return Promise.resolve()}
   var o=JSON.parse(sig);o.t=Date.now();o.why=why||'automatica';o.sig=hsh(sig);
   return kvGet(SNAPK).catch(function(){return []}).then(function(a){
     a=Array.isArray(a)?a:[];
@@ -218,8 +224,8 @@ function renderSnaps(){
       if(b.getAttribute('data-ok')!=='1'){b.setAttribute('data-ok','1');b.textContent='Tocca ancora';return}
       var o=a[+b.getAttribute('data-sn')];if(!o)return;
       snapNow('prima del ripristino').then(function(){
-        cond=(o.c||[]).map(function(c){c.xz=mk(c.pts);return c});chi=o.h||[];imps=o.i||[];gua=o.g||[];
-        save();saveChi();saveImp();saveGua();recompute();select(null);dirty=true;
+        cond=(o.c||[]).map(function(c){c.xz=mk(c.pts);return c});chi=o.h||[];imps=o.i||[];gua=o.g||[];if(o.a)alc=o.a;
+        save();saveChi();saveImp();saveGua();saveAlc();recompute();select(null);dirty=true;
         toast('Ripristinata copia: '+cond.length+' condotte');renderSnaps()})}})
   })
 }
@@ -229,6 +235,7 @@ function save(){
   try{localStorage.setItem('cond_v1',js);localStorage.setItem('cond_n',String(data.length))}catch(e){}
   kvSet('cond',data).catch(function(){try{toast('Attenzione: salvataggio sul telefono non riuscito')}catch(e){}})
 }
+function saveAlc(){if(!loaded)return;try{localStorage.setItem('alc_v1',JSON.stringify(alc))}catch(e){}kvSet('alc',alc).catch(function(){})}
 function saveChi(){if(!loaded)return;try{localStorage.setItem('chi_v1',JSON.stringify(chi))}catch(e){}kvSet('chi',chi).catch(function(){})}
 window.addEventListener('pagehide',function(){save();saveChi()});
 document.addEventListener('visibilitychange',function(){if(document.hidden){save();saveChi()}});
@@ -283,9 +290,7 @@ function rayGround(sx,sy){
 }
 
 /* ---------- mappa satellitare (tasselli) ---------- */
-var SAT='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 var OSM='https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-var NAM='https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}';
 var tiles={},tkeys=[],tileDirty=false,lastTile=0;
 function getTile(layer,url,z,x,y,load){
   var k=layer+z+'/'+x+'/'+y,t=tiles[k];
@@ -383,16 +388,15 @@ function lenCol(c){var L=plen(c.xz),t=Math.max(0,Math.min(1,(L-20)/280));return 
 function lenRamp(t){var h=190+170*t,l=72-26*t;return [hsl(h,80,l-18),hsl(h,85,l),hsl(h,90,Math.min(92,l+22))]}
 function cclass(c){
   if(c.tipo==='mandata')return 4;
-  if(CM==='dia'){var d=+c.dia;return !d||d<=250?0:d<=500?1:d<=1000?2:3}
   var n=cnt[c.id]||0;return n>=10?3:n>=4?2:n>=1?1:0;
 }
+var PCOL=[['Celeste','14,116,144','34,190,230','150,230,255'],['Blu','30,64,175','59,110,240','165,190,255'],['Verde','22,120,70','52,200,110','170,245,200'],['Giallo','150,120,10','250,210,50','255,240,160'],['Arancio','180,80,10','250,140,40','255,205,150'],['Rosso','150,25,30','235,60,60','255,170,170'],['Viola','90,50,170','150,110,240','215,195,255'],['Rosa','160,30,110','235,70,170','255,190,230'],['Bianco','100,110,115','225,232,235','255,255,255'],['Oro','150,100,10','245,190,40','255,235,160']];
+function colIdx(c){var i=c.col;if(i===''||i==null||!PCOL[+i])i=(c.tipo==='mandata')?9:0;return +i}
 function tube(pts,w,bright,c){
-  var a=bright?1.5:1,st=c.stato,bad=st==='Danneggiata'||st==='Crollata'?1:(st==='Ostruita'||st==='Da verificare'?2:0),k=CM==='stato'?(c.tipo==='mandata'?4:0):CM==='len'?(c.tipo==='mandata'?4:0):cclass(c),P3=(CM==='len'&&k!==4)?lenCol(c):PAL[k];
-  var c1=P3[0],c2=P3[1],c3=P3[2];
-  if(bad===1){c1='200,50,50';if(CM==='stato'){c2='240,90,80';c3='255,170,160'}}
-  else if(bad===2){c1='230,150,40';if(CM==='stato'){c2='250,185,70';c3='255,225,160'}}
+  var a=bright?1.5:1,st=c.stato,bad=st==='Danneggiata'||st==='Crollata'?1:(st==='Ostruita'||st==='Da verificare'?2:0),P=PCOL[colIdx(c)],c1=P[1],c2=P[2],c3=P[3];
+  if(bad===1)c1='200,50,50';else if(bad===2)c1='230,150,40';
   strokePoly(pts,w*2.3,'rgba('+c1+','+Math.min(1,(bad?.6:.34)*a)+')');
-  if(k===4){ctx.setLineDash([Math.max(6,w*4),Math.max(4,w*3)]);strokePoly(pts,w*1.3,'rgba('+c2+',.97)');ctx.setLineDash([]);return}
+  if(c.tipo==='mandata'){ctx.setLineDash([Math.max(6,w*4),Math.max(4,w*3)]);strokePoly(pts,w*1.3,'rgba('+c2+',.97)');ctx.setLineDash([]);return}
   strokePoly(pts,w*1.3,'rgba('+c2+','+Math.min(1,.6*a)+')');
   strokePoly(pts,w*.55,'rgba('+c3+',.8)');
 }
@@ -426,8 +430,7 @@ function drawBase(){
     var main=ctx;ctx=bctx;
     ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#45453d';ctx.fillRect(0,0,W,H);
     var tl=tilt(),Z=pickZ();SUB=cam.elev>1.5?1:(cam.elev>1.1?3:4);
-    while(Z>7&&!(base==='map'?drawLayer('o',OSM,Z,1):drawLayer('s',SAT,Z,1)))Z--;
-    if(base==='sat'&&showNames&&!intro){if(roadsReady()){if(cam.dist<1000)drawStreetNames()}else if(Z>=13)drawLayer('n',NAM,Z,1)}
+    while(Z>7&&!drawLayer('o',OSM,Z,1))Z--;
     ctx.setTransform(DPR,0,0,DPR,0,0);
     if(tl>0){ctx.fillStyle='rgba(5,12,16,'+(.5*tl).toFixed(3)+')';ctx.fillRect(0,0,W,H)}
     if(cam.elev<1.3){var fg=ctx.createLinearGradient(0,0,0,H*.5);fg.addColorStop(0,'rgba(8,18,22,'+Math.min(1,(1.3-cam.elev)*1.6).toFixed(2)+')');fg.addColorStop(1,'rgba(8,18,22,0)');ctx.fillStyle=fg;ctx.fillRect(0,0,W,H*.5)}
@@ -531,17 +534,6 @@ function renderImp(m){
   var dl=$('#i-del');dl.onclick=function(){if(dl.getAttribute('data-ok')!=='1'){dl.setAttribute('data-ok','1');dl.textContent='Tocca ancora per eliminare';return}snapNow('prima di eliminare');imps=imps.filter(function(o){return o.id!==m.id});saveImp();select(null);toast('Impianto eliminato')};
 }
 function impFeat(m){return {type:'Feature',properties:{tipo:'impianto',sottotipo:m.tipo,nome:m.name,larghezza_m:m.w,lunghezza_m:m.l,rotazione_gradi:m.rot||0,indirizzo:m.addr||null,pompe:m.pompe||null,potenza:m.pot||null,profondita_m:(m.prof===''||m.prof==null)?null:+m.prof,stato:m.stato||null,nota:m.note||null},geometry:{type:'Point',coordinates:[m.lon,m.lat]}}}
-function renderLeg(){
-  var L=document.getElementById('leg');if(!L)return;
-  function r(c,t){return '<div><i style="background:rgb('+c+')"></i>'+t+'</div>'}
-  var h='';
-  if(CM==='len')h='<b>Lunghezza · tocca per cambiare</b><div style="height:8px;border-radius:4px;margin:4px 0 2px;background:linear-gradient(90deg,rgb('+lenRamp(0)[1]+'),rgb('+lenRamp(.33)[1]+'),rgb('+lenRamp(.66)[1]+'),rgb('+lenRamp(1)[1]+'))"></div><div style="display:flex;justify-content:space-between"><span>corta</span><span>lunga</span></div>'+r(PAL[4][1],'Mandata (tratteggio)');
-  else if(CM==='stato')h='<b>Stato · tocca per cambiare</b>'+r('34,190,230','Integra / non so')+r('250,185,70','Da verificare / ostruita')+r('240,90,80','Danneggiata / crollata')+r('245,190,40','Mandata (tratteggio)');
-  else if(CM==='dia')h='<b>Diametro · tocca per cambiare</b>'+r(PAL[0][1],'fino a 250 mm')+r(PAL[1][1],'300 – 500 mm')+r(PAL[2][1],'600 – 1000 mm')+r(PAL[3][1],'oltre 1000 mm')+r(PAL[4][1],'Mandata (tratteggio)');
-  else h='<b>Ruolo · tocca per cambiare</b>'+r(PAL[0][1],'Ramo')+r(PAL[1][1],'Secondaria (riceve 1+)')+r(PAL[2][1],'Principale (riceve 4+)')+r(PAL[3][1],'Collettore (riceve 10+)')+r(PAL[4][1],'Mandata (tratteggio)');
-  L.innerHTML=h;
-}
-function setCM(v){CM=v;try{localStorage.setItem('cmode',v)}catch(e){}renderLeg();dirty=true}
 document.addEventListener('DOMContentLoaded',function(){});
 var topEl=document.querySelector('.top');function compY(){var b=topEl?topEl.getBoundingClientRect().bottom:90;return Math.max(118,b+26)}
 function lineLabel(txt,p,col,force){
@@ -602,7 +594,7 @@ function renderGua(m){
   var dl=$('#g-del');dl.onclick=function(){if(dl.getAttribute('data-ok')!=='1'){dl.setAttribute('data-ok','1');dl.textContent='Tocca ancora per eliminare';return}snapNow('prima di eliminare');gua=gua.filter(function(o){return o.id!==m.id});saveGua();select(null);toast('Guasto eliminato')};
 }
 function guaFeat(m){var c=byId(m.cond);return {type:'Feature',properties:{tipo:'guasto',tipo_guasto:m.tipo,stato:m.stato,data:m.data||null,nota:m.note||null,condotta:c?c.name:null},geometry:{type:'Point',coordinates:[m.lon,m.lat]}}}
-var APPV='14 dic · v34';
+var APPV='16 dic · v38';
 (function(){function lg(m){try{var a=JSON.parse(localStorage.getItem('errlog')||'[]');a.push(new Date().toLocaleTimeString('it-IT')+' '+String(m).slice(0,160));localStorage.setItem('errlog',JSON.stringify(a.slice(-6)))}catch(e){}}
 window.addEventListener('error',function(e){lg((e.message||'errore')+(e.lineno?' @'+e.lineno:''))});
 window.addEventListener('unhandledrejection',function(e){lg('promise: '+(e.reason&&e.reason.message||e.reason))})})();
@@ -613,6 +605,7 @@ function draw(t){
   var tl=tilt();
   drawBase();
   // condotte
+  if(LAY==='alc'){drawAlc()}else{
   var wpx=Math.max(1.1,Math.min(2.7,9000/cam.dist))*LW,far=cam.dist>14000;
   scr={};
   ctx.lineCap='round';ctx.lineJoin='round';
@@ -620,7 +613,7 @@ function draw(t){
   list.forEach(function(c){
     var y=-(depth[c.id]||3)*EX*tl,pts=polyScreen(c.xz,y);scr[c.id]=polyScreen(c.xz,0);
     if(tl>.05)scr[c.id]=pts;
-    var ww=(far?wpx*.6:wpx)*((CM==='stato'||CM==='len')?1:WSC[cclass(c)]);tube(pts,ww,c.id===sel,c);
+    var ww=(far?wpx*.6:wpx);tube(pts,ww,c.id===sel,c);
     if(pts[0]&&cam.dist<6000){ctx.beginPath();ctx.arc(pts[0][0],pts[0][1],Math.max(2.4,ww*1.5),0,6.283);ctx.fillStyle='rgba(255,255,255,.95)';ctx.fill()}
     if(!far&&c.tipo!=='mandata'){var tt=t||0;
       ctx.setLineDash([16,20]);ctx.lineDashOffset=-(tt*.02);strokePoly(pts,ww*.6,'rgba(110,210,255,.55)');
@@ -671,12 +664,122 @@ function draw(t){
     ctx.beginPath();ctx.arc(cx,cy,2.6,0,6.283);ctx.fillStyle='#F2A33A';ctx.fill();
     if(sn.name&&drawing.mode!=='imp'){ctx.font='700 12.5px -apple-system,Segoe UI,sans-serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='rgba(4,12,18,.92)';ctx.strokeText(sn.name,cx,cy+44);ctx.fillStyle='#ffffff';ctx.fillText(sn.name,cx,cy+44);ctx.textAlign='left'}
   }
+  }
   // posizione
   if(loc){var q=toXZ(loc.lat,loc.lon);if(P(q[0],0,q[1])){var r=Math.max(10,(loc.acc||20)*B.F/pj.z);ctx.beginPath();ctx.arc(pj.x,pj.y,Math.min(r,120),0,6.283);ctx.fillStyle='rgba(66,133,244,.18)';ctx.fill();ctx.beginPath();ctx.arc(pj.x,pj.y,8,0,6.283);ctx.fillStyle='#4285f4';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.stroke()}}
   compass();
 }
+var ASTATI=['','Allaccio presente','Da verificare','Non allacciato'];
+function alcColor(st){return st==='Allaccio presente'?'#5FD4E6':st==='Da verificare'?'#F2A33A':st==='Non allacciato'?'#ef6a5b':'#e9f1f3'}
+function drawAlc(){
+  alcScr=[];
+  var show=cam.dist<2600,lab=cam.dist<900,lim=0;
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  alc.forEach(function(m){
+    var q=toXZ(m.lat,m.lon);if(!P(q[0],0,q[1]))return;var x=pj.x,y=pj.y;if(x<-40||x>W+40||y<-40||y>H+40)return;
+    var on=m.id===selAlc,col=alcColor(m.stato);alcScr.push({id:m.id,x:x,y:y-(lab?13:0)});
+    // puntino sul punto esatto
+    ctx.beginPath();ctx.arc(x,y,on?4.6:3.4,0,6.283);ctx.fillStyle=col;ctx.fill();ctx.lineWidth=1.6;ctx.strokeStyle='#0b1216';ctx.stroke();
+    if(!lab&&!on)return;
+    var t=String(m.civ||'?'),sz=(on?13:11.5)*Math.max(.9,Math.min(1.25,PZ));
+    ctx.font='700 '+sz+'px -apple-system,Segoe UI,sans-serif';
+    var w=Math.max(sz+7,ctx.measureText(t).width+9),h=sz+7,bx=x-w/2,by=y-9-h;
+    ctx.beginPath();ctx.moveTo(x,y-3);ctx.lineTo(x,by+h);ctx.lineWidth=1.4;ctx.strokeStyle=col;ctx.stroke();
+    ctx.beginPath();if(ctx.roundRect)ctx.roundRect(bx,by,w,h,4);else ctx.rect(bx,by,w,h);
+    ctx.fillStyle='rgba(8,16,22,.94)';ctx.fill();ctx.lineWidth=on?2.6:1.8;ctx.strokeStyle=on?'#F2A33A':col;ctx.stroke();
+    ctx.fillStyle='#ffffff';ctx.fillText(t,x,by+h/2+.5);
+    if(on&&m.via){ctx.font='600 11.5px -apple-system,Segoe UI,sans-serif';ctx.lineWidth=3;ctx.strokeStyle='rgba(4,12,18,.9)';ctx.strokeText(m.via,x,by-9);ctx.fillStyle='#bfeaff';ctx.fillText(m.via,x,by-9)}
+  });
+  ctx.textBaseline='alphabetic';
+}
+function selectAlc(id){sel=null;selChi=null;selImp=null;selGua=null;selAlc=id;dirty=true;var m=alc.filter(function(o){return o.id===id})[0];if(!m){sheetEl.classList.remove('show');return}renderAlc(m);sheetEl.classList.add('show')}
+function viaList(){var u={};alc.forEach(function(m){if(m.via)u[m.via]=1});return Object.keys(u).sort()}
+function renderAlc(m){
+  var h='<button class="x" id="s-x" type="button" aria-label="Chiudi">✕</button><h2>Civico '+esc(m.civ||'?')+'</h2><div class="sub">'+esc(m.via||'senza via')+' · '+m.lat.toFixed(6)+', '+m.lon.toFixed(6)+'</div>';
+  h+='<span class="lbl">Via</span><input class="f" id="a-v" type="text" list="a-vl" value="'+esc(m.via||'')+'" placeholder="es. Via Vaccarella"><datalist id="a-vl">'+viaList().map(function(v){return '<option value="'+esc(v)+'">'}).join('')+'</datalist>';
+  h+='<span class="lbl">Numero civico</span><input class="f" id="a-c" type="text" inputmode="text" value="'+esc(m.civ||'')+'" placeholder="es. 12 oppure 12/A">';
+  h+='<span class="lbl">Allaccio fognario</span><select class="f" id="a-st">'+ASTATI.map(function(d){return '<option value="'+d+'"'+((m.stato||'')===d?' selected':'')+'>'+(d||'non so')+'</option>'}).join('')+'</select>';
+  h+='<span class="lbl">Nota</span><textarea class="f" id="a-n" placeholder="es. allaccio Ø160 sul lato destro, pozzetto di ispezione in cortile">'+esc(m.note||'')+'</textarea>';
+  h+='<div class="info">Tieni premuto sul numero e trascinalo per spostare il punto.</div><button class="btn d" id="a-del" type="button" style="margin-top:10px">Elimina il civico</button>';
+  sheetEl.innerHTML=h;
+  $('#s-x').onclick=function(){selAlc=null;sheetEl.classList.remove('show');dirty=true};
+  $('#a-v').onchange=function(){m.via=this.value.trim();lastVia=m.via;saveAlc();renderAlc(m);dirty=true};
+  $('#a-c').onchange=function(){m.civ=this.value.trim();saveAlc();renderAlc(m);dirty=true};
+  $('#a-st').onchange=function(){m.stato=this.value;saveAlc();dirty=true};
+  $('#a-n').onchange=function(){m.note=this.value;saveAlc()};
+  var dl=$('#a-del');dl.onclick=function(){if(dl.getAttribute('data-ok')!=='1'){dl.setAttribute('data-ok','1');dl.textContent='Tocca ancora per eliminare';return}snapNow('prima di eliminare');alc=alc.filter(function(o){return o.id!==m.id});saveAlc();selAlc=null;sheetEl.classList.remove('show');dirty=true;updateAlcSum();toast('Civico eliminato')};
+  if(viewMode)lockSheet();
+}
+function tapAlc(x,y){
+  var R=TM[TL],bd=Math.max(20,24)*R,bi=null;
+  alcScr.forEach(function(m){var d=Math.hypot(x-m.x,y-m.y);if(d<bd){bd=d;bi=m.id}});
+  if(bi!=null){selectAlc(bi);return}
+  if(alcAdd&&!viewMode){
+    var g=rayGround(x,y),ll=toLL(g.x,g.z);
+    var m={id:Date.now()+Math.floor(Math.random()*1000),lat:Math.round(ll[0]*1e7)/1e7,lon:Math.round(ll[1]*1e7)/1e7,via:lastVia,civ:'',stato:'',note:''};
+    alc.push(m);saveAlc();updateAlcSum();selectAlc(m.id);
+    setTimeout(function(){var e=$('#a-c');if(e){e.focus()}},60);return}
+  selAlc=null;sheetEl.classList.remove('show');dirty=true;
+}
+function updateAlcSum(){var n=alc.length;var e=$('#alc-sum');if(e)e.textContent=n?n+(n===1?' civico segnato':' civici segnati')+' · mappa separata':'Civici e allacci · mappa separata'}
+function setAlcAdd(v){alcAdd=v;var b=$('#fab3');b.classList.toggle('armed',v);b.textContent=v?'✓ Fine inserimento':'+ Civico';if(v)toast('Tocca la mappa dove c’è il portone: segna il civico')}
+function enterAlc(){
+  LAY='alc';document.body.classList.add('alc');var br=$('.brand');br.firstChild.textContent='Allacci fognari';
+  select(null);selAlc=null;alcAdd=false;setAlcAdd(false);enter(false);
+}
+function leaveAlc(){LAY='rete';document.body.classList.remove('alc');var br=$('.brand');br.firstChild.textContent='Reti fognarie';selAlc=null;alcAdd=false;var b=$('#fab3');if(b){b.classList.remove('armed');b.textContent='+ Civico'}}
+/* importazione/esportazione civici */
+function alcFeat(m){return {type:'Feature',properties:{tipo:'civico',via:m.via||null,civico:m.civ||null,allaccio:m.stato||null,nota:m.note||null},geometry:{type:'Point',coordinates:[m.lon,m.lat]}}}
+function exportAlc(){
+  var blob=new Blob([JSON.stringify({type:'FeatureCollection',name:'allacci-taranto',features:alc.map(alcFeat)})],{type:'application/geo+json'}),name='allacci-taranto-'+new Date().toISOString().slice(0,10)+'.geojson';
+  var f=null;try{f=new File([blob],name,{type:'application/json'})}catch(e){}
+  if(f&&navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],title:'Allacci Taranto'}).catch(function(){});
+  else{var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},500)}
+}
+function parseCSV(t){
+  t=t.replace(/^﻿/,'');var first=t.split(/\r?\n/,1)[0],sep=(first.split(';').length>first.split(',').length)?';':(first.split('\t').length>first.split(',').length?'\t':',');
+  var rows=[],r=[],f='',q=false;
+  for(var i=0;i<t.length;i++){var ch=t[i];
+    if(q){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}
+    else if(ch==='"')q=true;else if(ch===sep){r.push(f);f=''}else if(ch==='\n'){r.push(f);rows.push(r);r=[];f=''}else if(ch!=='\r')f+=ch}
+  if(f!==''||r.length){r.push(f);rows.push(r)}
+  return rows;
+}
+function importAlcRows(list){
+  // list: [{via,civ,lat,lon,stato,note}]. Solo punti dentro Taranto e dintorni; salta i doppioni (stessa via+civico entro 6 m)
+  var add=0,dup=0,out=0;
+  list.forEach(function(o){
+    if(!isFinite(o.lat)||!isFinite(o.lon)){out++;return}
+    if(o.lat<40.36||o.lat>40.60||o.lon<17.02||o.lon>17.42){out++;return}
+    var q=toXZ(o.lat,o.lon),d=false;
+    for(var i=0;i<alc.length;i++){var a=alc[i];if(String(a.civ)===String(o.civ)&&norm(a.via||'')===norm(o.via||'')){var p=toXZ(a.lat,a.lon);if(Math.hypot(p[0]-q[0],p[1]-q[1])<6){d=true;break}}}
+    if(d){dup++;return}
+    alc.push({id:Date.now()*1000+add+Math.floor(Math.random()*900),lat:Math.round(o.lat*1e7)/1e7,lon:Math.round(o.lon*1e7)/1e7,via:o.via||'',civ:String(o.civ||''),stato:o.stato||'',note:o.note||''});add++});
+  if(add){saveAlc();updateAlcSum()}dirty=true;
+  toast(add+' civici aggiunti'+(dup?' · '+dup+' già presenti':'')+(out?' · '+out+' fuori zona o senza coordinate':''));
+}
+function importAlcText(txt,name){
+  snapNow('prima di importare');
+  var list=[],t=txt.trim();
+  if(t[0]==='{'||t[0]==='['){
+    var g=JSON.parse(t),fs=g.type==='FeatureCollection'?g.features:(Array.isArray(g)?g:[g]);
+    fs.forEach(function(f){if(!f||!f.geometry||f.geometry.type!=='Point')return;var p=f.properties||{};
+      list.push({via:p.via||p.strada||p.odonimo||p['addr:street']||'',civ:p.civico||p.numero||p['addr:housenumber']||'',lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],stato:p.allaccio||'',note:p.nota||''})});
+  }else{
+    var rows=parseCSV(t);if(rows.length<2)throw new Error('vuoto');
+    var H=rows[0].map(function(h){return norm(h).replace(/[^a-z0-9]/g,'')});
+    function col(re){for(var i=0;i<H.length;i++)if(re.test(H[i]))return i;return -1}
+    var cv_=col(/^(via|strada|odonimo|denominazione|indirizzo|nomestrada|toponimo|street)/),cc=col(/^(civico|numerocivico|ncivico|numero|num|housenumber|nciv)/),
+        cla=col(/^(lat|latitudine|latitude|y|wgs84lat|coordy)/),clo=col(/^(lon|lng|long|longitudine|longitude|x|wgs84lon|coordx)/),cn=col(/^(nota|note)/),cs=col(/^(allaccio|stato)/);
+    if(cla<0||clo<0)throw new Error('Nel file non ci sono colonne con latitudine e longitudine');
+    for(var i=1;i<rows.length;i++){var r=rows[i];if(r.length<2)continue;
+      var la=parseFloat(String(r[cla]).replace(',','.')),lo=parseFloat(String(r[clo]).replace(',','.'));
+      list.push({via:cv_>=0?r[cv_].trim():'',civ:cc>=0?r[cc].trim():'',lat:la,lon:lo,note:cn>=0?r[cn]:'',stato:cs>=0&&ASTATI.indexOf(r[cs])>=0?r[cs]:''})}
+  }
+  importAlcRows(list);
+}
 function compass(){
-  drawGua();
+  if(LAY!=='alc')drawGua();
   if(tapFx){var ta=(performance.now()-tapFx.t)/380;if(ta<1){ctx.beginPath();ctx.arc(tapFx.x,tapFx.y,8+ta*22,0,6.283);ctx.lineWidth=2.5;ctx.strokeStyle='rgba(95,212,230,'+(0.8*(1-ta))+')';ctx.stroke();dirty=true}else tapFx=null}
   var cx=W-34-0,cy=compY();ctx.save();ctx.translate(W-34,cy);ctx.fillStyle='rgba(18,27,33,.88)';ctx.beginPath();ctx.arc(0,0,17,0,6.283);ctx.fill();
   ctx.rotate(cam.yaw);ctx.fillStyle='#ef6a5b';ctx.beginPath();ctx.moveTo(0,-13);ctx.lineTo(5,2);ctx.lineTo(-5,2);ctx.closePath();ctx.fill();
@@ -686,9 +789,9 @@ var lastT=0;
 function frame(t){
   requestAnimationFrame(frame);
   if(inertia){var dt=Math.min(40,t-lastI);lastI=t;panBy(inertia.vx*dt,inertia.vy*dt);var f=Math.exp(-dt/300);inertia.vx*=f;inertia.vy*=f;if(Math.hypot(inertia.vx,inertia.vy)<.02)inertia=null}
-  if((drawing||(!intro&&base==='sat'&&showNames&&cam.dist<1500))&&t-lastEns>800){lastEns=t;ensureRoads()}
+  if((drawing)&&t-lastEns>800){lastEns=t;ensureRoads()}
   if(intro){cam.yaw+=(t-lastT)*.00004;dirty=true}lastT=t;
-  var anim=cond.length>0&&cam.dist<14000;
+  var anim=LAY!=='alc'&&cond.length>0&&cam.dist<14000;
   if(tileDirty&&t-lastTile>90){tileDirty=false;lastTile=t;dirty=true}
   if(!dirty&&!anim)return;
   if(!dirty&&t-lastDraw<40)return;
@@ -737,6 +840,7 @@ function hitSel(x,y){
   var o=null,k=null;
   if(selImp!=null){var h=impHit(x,y,1.2);if(h===selImp){k='i';o=imps.filter(function(m){return m.id===h})[0]}}
   else if(selGua!=null){var h2=guaHit(x,y,1.2);if(h2===selGua){k='g';o=gua.filter(function(m){return m.id===h2})[0]}}
+  else if(LAY==='alc'&&selAlc!=null){var bda=30;alcScr.forEach(function(m){if(m.id===selAlc&&Math.hypot(x-m.x,y-m.y)<bda){k='a';o=alc.filter(function(q){return q.id===m.id})[0]}})}
   else if(selChi!=null){var bd=26;chiScr.forEach(function(m){if(m.id===selChi&&Math.hypot(x-m.x,y-m.y)<bd){k='c';o=chi.filter(function(q){return q.id===m.id})[0]}})}
   if(!o)return null;
   var gw=rayGround(x,y),q=toXZ(o.lat,o.lon);return {k:k,o:o,ox:q[0]-gw.x,oz:q[1]-gw.z};
@@ -747,7 +851,7 @@ function doDrag(x,y){
   var ll=toLL(nx,nz);d.o.lat=Math.round(ll[0]*1e7)/1e7;d.o.lon=Math.round(ll[1]*1e7)/1e7;dirty=true;
 }
 function endDrag(d){
-  if(d.k==='i'){saveImp();renderImp(d.o)}else if(d.k==='g'){saveGua();renderGua(d.o)}else{saveChi();renderChi(d.o)}
+  if(d.k==='a'){saveAlc();renderAlc(d.o)}else if(d.k==='i'){saveImp();renderImp(d.o)}else if(d.k==='g'){saveGua();renderGua(d.o)}else{saveChi();renderChi(d.o)}
   dirty=true;toast('Spostato');
 }
 function pickCond(x,y,rr){
@@ -771,9 +875,10 @@ function tap(x,y){
   if(Math.hypot(x-(W-34),y-compY())<24){cam.yaw=0;dirty=true;return}
   if(drawing){if(!hintShown){hintShown=true;toast('Sposta la mappa col dito: il punto è il mirino. Poi premi + Punto')}return}
   var now=Date.now();
-  if(now-lt.t<330&&Math.hypot(x-lt.x,y-lt.y)<30){lt.t=0;var g2=rayGround(x,y);flyTo(g2.x,g2.z,Math.max(minDist(),cam.dist*.45));return}
+  if(now-lt.t<330&&Math.hypot(x-lt.x,y-lt.y)<30&&!(LAY==='alc'&&alcAdd)){lt.t=0;var g2=rayGround(x,y);flyTo(g2.x,g2.z,Math.max(minDist(),cam.dist*.45));return}
   lt.t=now;lt.x=x;lt.y=y;
   tapFx={x:x,y:y,t:performance.now()};dirty=true;
+  if(LAY==='alc'){tapAlc(x,y);return}
   var R=TM[TL],gh=guaHit(x,y,R);if(gh!=null){selectGua(gh);return}
   var bc=null,bdd=Math.max(20,9.5*PZ+11)*R;chiScr.forEach(function(m){var d=Math.hypot(x-m.x,y-m.y);if(d<bdd){bdd=d;bc=m.id}});
   if(bc!=null){selectChi(bc);return}
@@ -785,7 +890,7 @@ function tap(x,y){
 /* ---------- selezione e scheda ---------- */
 var STATI=['','Integra','Da verificare','Ostruita','Danneggiata','Crollata'];
 var DIA=['','100','125','160','200','250','300','400','500','600','800','1000','1200','1500'],MAT=['','PVC','Gres','Cemento','Ghisa','PEAD','Fibrocemento','Muratura'];
-function select(id){sel=id;selChi=null;selImp=null;selGua=null;dirty=true;if(id==null){sheetEl.classList.remove('show');return}renderSheet();sheetEl.classList.add('show')}
+function select(id){sel=id;selAlc=null;selChi=null;selImp=null;selGua=null;dirty=true;if(id==null){sheetEl.classList.remove('show');return}renderSheet();sheetEl.classList.add('show')}
 var CSTATI=['','Integro','Da verificare','Interrato','Rotto','Mancante'];
 function selectChi(id){sel=null;selImp=null;selGua=null;selChi=id;dirty=true;var m=chi.filter(function(o){return o.id===id})[0];if(!m){sheetEl.classList.remove('show');return}renderChi(m);sheetEl.classList.add('show')}
 function renderChi(m){
@@ -813,6 +918,7 @@ function renderSheet(){
      '<div><span class="lbl">Materiale</span><select class="f" id="s-m">'+MAT.map(function(d){return '<option value="'+d+'"'+(c.mat===d?' selected':'')+'>'+(d||'non so')+'</option>'}).join('')+'</select></div></div>';
   h+='<span class="lbl">Stato della condotta</span><select class="f" id="s-st">'+STATI.map(function(d){return '<option value="'+d+'"'+((c.stato||'')===d?' selected':'')+'>'+(d||'non so')+'</option>'}).join('')+'</select>';
   h+='<span class="lbl">Tipo di condotta</span><select class="f" id="s-tp"><option value=""'+(c.tipo!=='mandata'?' selected':'')+'>A gravità (normale)</option><option value="mandata"'+(c.tipo==='mandata'?' selected':'')+'>Mandata (in pressione, da pompe)</option></select>';
+  h+='<span class="lbl">Colore sulla mappa</span><div class="sws" id="s-col">'+PCOL.map(function(p,k){return '<button type="button" class="sw'+(colIdx(c)===k?' on':'')+'" data-c="'+k+'" aria-label="'+p[0]+'" style="background:rgb('+p[2]+')"></button>'}).join('')+'</div>';
   h+='<span class="lbl">Nota</span><textarea class="f" id="s-t" placeholder="es. fessurazione, radici, tratto in gres, pozzetto ispezionabile">'+esc(c.note)+'</textarea>';
   var ca=chiAt(c.xz[0][0],c.xz[0][1]),cb=chiAt(c.xz[c.xz.length-1][0],c.xz[c.xz.length-1][1]);
   h+='<div class="info">'+((ca||cb)?'Da <b>'+(ca?esc(ca.name):'?')+'</b> a <b>'+(cb?esc(cb.name):'?')+'</b><br>':'')+(function(){var e=c.xz[c.xz.length-1],ip=impAt(e[0],e[1],4);return ip?'Arriva all’impianto: <b>'+esc(ip.name)+'</b>':(dn?'Scarica su: <b>'+esc(dn.name)+'</b>':'Non risulta collegata a nessun’altra condotta a valle.')})()+(cnt[c.id]?'<br>Riceve da <b>'+cnt[c.id]+'</b> tratti a monte':'')+guaInfo(c)+(up.length?'<br>Riceve da: <b>'+up.map(function(o){return esc(o.name)}).join(', ')+'</b>':'')+'</div>';
@@ -827,6 +933,7 @@ function renderSheet(){
   $('#s-m').onchange=function(){c.mat=this.value;last.mat=c.mat;try{localStorage.setItem('last',JSON.stringify(last))}catch(e){}save()};
   $('#s-st').onchange=function(){c.stato=this.value;save();dirty=true};
   $('#s-tp').onchange=function(){c.tipo=this.value;save();renderSheet();dirty=true};
+  [].forEach.call(sheetEl.querySelectorAll('#s-col .sw'),function(b){b.onclick=function(){if(viewMode)return;c.col=+b.getAttribute('data-c');save();dirty=true;[].forEach.call(sheetEl.querySelectorAll('#s-col .sw'),function(o){o.classList.toggle('on',o===b)})}});
   $('#s-t').onchange=function(){c.note=this.value;save()};
   $('#s-inv').onclick=function(){c.pts.reverse();c.xz.reverse();save();recompute();renderSheet();toast('Verso invertito')};
   $('#s-zoom').onclick=function(){fit(c)};
@@ -1021,8 +1128,8 @@ function lockSheet(){if(!viewMode)return;[].forEach.call(sheetEl.querySelectorAl
 new MutationObserver(lockSheet).observe(sheetEl,{childList:true});
 applyMode();
 var bb=$('#b-base');
-function syncBase(){bb.textContent=base==='sat'?'Mappa':'Sat';var at=document.querySelector('.attr');if(at)at.textContent=base==='sat'?'Immagini © Esri, Maxar, Earthstar Geographics':'© OpenStreetMap contributors';nb.style.display=base==='sat'?'':'none';if(cam.dist<minDist())cam.dist=minDist();dirty=true}
-bb.onclick=function(){base=base==='sat'?'map':'sat';try{localStorage.setItem('base',base)}catch(e){}syncBase()};
+function syncBase(){bb.style.display='none';var at=document.querySelector('.attr');if(at)at.textContent='© OpenStreetMap contributors';nb.style.display='none';if(cam.dist<minDist())cam.dist=minDist();dirty=true}
+bb.onclick=function(){};
 var nb=$('#b-names');nb.classList.toggle('on',showNames);
 syncBase();
 nb.onclick=function(){showNames=!showNames;nb.classList.toggle('on',showNames);try{localStorage.setItem('names',showNames?'1':'0')}catch(e){}dirty=true};
@@ -1048,9 +1155,6 @@ function openMenu(){
   var h='<h3 style="margin-top:26px">Archivio condotte</h3><div style="color:var(--muted);font-size:13px">'+cond.length+(cond.length===1?' condotta':' condotte')+' · '+(tot>=1000?(tot/1000).toFixed(2)+' km':tot+' m')+' disegnati'+(bad?' · <b style="color:#F2A33A">'+bad+' non integre o da verificare</b>':'')+'</div>';
   h+='<span class="lbl">Condotte</span><input class="sbar" id="m-q" type="search" placeholder="Cerca una via…" autocomplete="off" autocapitalize="off" autocorrect="off"><div id="m-list">'+mList('')+'</div>';
   hs+='<span class="lbl">Modalità</span><div class="chips" id="m-md"><button type="button" data-v="0"'+(!viewMode?' class="on"':'')+'>Creazione</button><button type="button" data-v="1"'+(viewMode?' class="on"':'')+'>Visione</button></div>';
-  hs+='<span class="lbl">Mappa di base</span><div class="chips" id="m-bs"><button type="button" data-v="sat"'+(base==='sat'?' class="on"':'')+'>Satellite</button><button type="button" data-v="map"'+(base==='map'?' class="on"':'')+'>Mappa</button></div>';
-  hs+='<span class="lbl">Nomi delle strade</span><div class="chips" id="m-nm"><button type="button" data-v="1"'+(showNames?' class="on"':'')+'>Sì</button><button type="button" data-v="0"'+(!showNames?' class="on"':'')+'>No</button></div>';
-  hs+='<span class="lbl">Aspetto delle condotte</span><div class="chips" id="m-cm"><button type="button" data-m="len"'+(CM==='len'?' class="on"':'')+'>Lunghezza</button><button type="button" data-m="imp"'+(CM==='imp'?' class="on"':'')+'>Ruolo</button><button type="button" data-m="dia"'+(CM==='dia'?' class="on"':'')+'>Diametro</button><button type="button" data-m="stato"'+(CM==='stato'?' class="on"':'')+'>Stato</button></div>';
   hs+='<span class="lbl">Sensibilità del tocco</span><div class="chips" id="m-tl"><button type="button" data-v="0"'+(TL===0?' class="on"':'')+'>Precisa</button><button type="button" data-v="1"'+(TL===1?' class="on"':'')+'>Ampia</button><button type="button" data-v="2"'+(TL===2?' class="on"':'')+'>Molto ampia</button></div>';
   hs+='<span class="lbl">Spessore linee</span><input class="f" id="m-lw" type="range" min="0.5" max="2" step="0.05" value="'+LW+'">';
   hs+='<span class="lbl">Dimensione pozzetti</span><input class="f" id="m-pz" type="range" min="0.6" max="2" step="0.05" value="'+PZ+'">';
@@ -1059,7 +1163,7 @@ function openMenu(){
   h+='<span class="lbl">Guasti ('+gua.length+')</span>';
   (function(){var o=gua.filter(function(g){return g.stato==='Da risanare'}).length,w=gua.filter(function(g){return g.stato==='In lavorazione'}).length,k=gua.length-o-w;
     h+=gua.length?'<div style="color:var(--muted);font-size:13px;margin-bottom:4px"><b style="color:#ef6a5b">'+o+' da risanare</b> · <b style="color:#F2A33A">'+w+' in lavorazione</b> · <b style="color:#3ecf6e">'+k+' risanati</b></div>'+gua.slice().sort(function(a,b){return GSTATI.indexOf(a.stato)-GSTATI.indexOf(b.stato)}).map(function(g){var c=byId(g.cond);return '<div class="li" data-g="'+g.id+'"><div><span style="color:'+gcol(g.stato)+'">✕</span> '+esc(g.tipo)+' · '+esc(c?c.name:'—')+'</div><span>'+esc(g.stato)+'</span></div>'}).join(''):'<div style="color:var(--muted);font-size:14px">Nessuno. Col tasto + in basso a destra scegli “Guasto” e metti la X rossa sulla condotta rotta.</div>'})();
-  h+='<span class="lbl">Dati</span><div style="font-size:13.5px;margin-bottom:8px">'+bkText()+'</div><button class="btn" id="m-exp" type="button">Esporta copia di sicurezza</button><button class="btn" id="m-imp" type="button">Importa</button><input id="m-file" type="file" accept=".json,.geojson,application/json" hidden><span class="lbl">Copie automatiche nel telefono</span><div id="m-snaps" style="font-size:13.5px;color:var(--muted)">…</div>';
+  h+='<span class="lbl">Dati</span><div style="font-size:13.5px;margin-bottom:8px">'+bkText()+'</div><button class="btn" id="m-exp" type="button">Esporta copia di sicurezza</button><button class="btn" id="m-imp" type="button">Importa</button><input id="m-file" type="file" accept=".json,.geojson,application/json" hidden><span class="lbl">Allacci fognari (civici)</span><div style="font-size:13.5px;margin-bottom:8px" id="m-alcn"></div><button class="btn" id="m-aexp" type="button">Esporta civici</button><button class="btn" id="m-aimp" type="button">Importa civici (CSV o GeoJSON)</button><input id="m-afile" type="file" accept=".csv,.txt,.json,.geojson,text/csv,application/json" hidden><span class="lbl">Copie automatiche nel telefono</span><div id="m-snaps" style="font-size:13.5px;color:var(--muted)">…</div>';
   h='<div style="display:flex;justify-content:space-between;align-items:center;position:sticky;top:-18px;background:var(--panel);padding:6px 0 10px;z-index:2"><h3 style="margin:0;font-size:24px">Impostazioni</h3><button class="chips-x" id="m-close" type="button" style="height:40px;border-radius:20px;border:1px solid var(--line);background:var(--panel2);color:var(--fg);font:600 14px/1 inherit;padding:0 16px">✕ Chiudi</button></div>'+hs+h;
   mc.innerHTML=h;menu.classList.add('full');menu.classList.add('show');renderSnaps();
   $('#m-close').onclick=function(){menu.classList.remove('show')};
@@ -1071,15 +1175,17 @@ function openMenu(){
   function bindList(){[].forEach.call(mc.querySelectorAll('#m-list .li'),function(r){r.onclick=function(){menu.classList.remove('show');var c=byId(+r.getAttribute('data-i'));select(c.id);fit(c)}})}
   bindList();$('#m-q').oninput=function(){$('#m-list').innerHTML=mList(this.value);bindList()};
   [].forEach.call(mc.querySelectorAll('[data-ip]'),function(r){r.onclick=function(){menu.classList.remove('show');var m=imps.filter(function(o){return o.id===+r.getAttribute('data-ip')})[0];if(m){var q=toXZ(m.lat,m.lon);flyTo(q[0],q[1],Math.max(minDist(),Math.max(m.w,m.l)*3));selectImp(m.id)}}});
-  [].forEach.call(mc.querySelectorAll('#m-cm button'),function(b){b.onclick=function(){setCM(b.getAttribute('data-m'));[].forEach.call(mc.querySelectorAll('#m-cm button'),function(o){o.classList.toggle('on',o===b)})}});
   $('#m-lw').oninput=function(){LW=+this.value;try{localStorage.setItem('lw',LW)}catch(e){}dirty=true};
   [].forEach.call(mc.querySelectorAll('[data-g]'),function(r){r.onclick=function(){menu.classList.remove('show');var g=gua.filter(function(o){return o.id===+r.getAttribute('data-g')})[0];if(g){var q=toXZ(g.lat,g.lon);flyTo(q[0],q[1],Math.max(minDist(),60));selectGua(g.id)}}});
   $('#m-pz').oninput=function(){PZ=+this.value;try{localStorage.setItem('pz',PZ)}catch(e){}dirty=true};
+  $('#m-alcn').textContent=alc.length?alc.length+' civici segnati. Il file è separato dalle condotte.':'Nessun civico ancora. La mappa degli allacci è separata dalle condotte.';
+  $('#m-aexp').onclick=exportAlc;$('#m-aimp').onclick=function(){$('#m-afile').click()};
+  $('#m-afile').onchange=function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{importAlcText(r.result,f.name);menu.classList.remove('show')}catch(e){toast(e&&e.message&&e.message.length<90?e.message:'File non valido')}};r.readAsText(f)};
   $('#m-exp').onclick=exportGeo;$('#m-imp').onclick=function(){$('#m-file').click()};
   $('#m-file').onchange=function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{importGeo(JSON.parse(r.result));menu.classList.remove('show')}catch(e){toast('File non valido')}};r.readAsText(f)};
 }
 function exportGeo(){
-  var g={type:'FeatureCollection',name:'reti-taranto',features:chi.map(function(m){return {type:'Feature',properties:{tipo:'pozzetto',nome:m.name,stato:m.stato||null,nota:m.note||null},geometry:{type:'Point',coordinates:[m.lon,m.lat]}}}).concat(cond.map(function(c){return {type:'Feature',properties:{nome:c.name,diametro_mm:c.dia===''?null:+c.dia,materiale:c.mat||null,tipo_condotta:c.tipo||null,profondita_m:(c.prof===''||c.prof==null)?null:+c.prof,nota:c.note||null,stato:c.stato||null,verso:'dal primo all’ultimo punto'},geometry:{type:'LineString',coordinates:c.pts.map(function(p){return [p[1],p[0]]})}}}))};
+  var g={type:'FeatureCollection',name:'reti-taranto',features:chi.map(function(m){return {type:'Feature',properties:{tipo:'pozzetto',nome:m.name,stato:m.stato||null,nota:m.note||null},geometry:{type:'Point',coordinates:[m.lon,m.lat]}}}).concat(cond.map(function(c){return {type:'Feature',properties:{nome:c.name,diametro_mm:c.dia===''?null:+c.dia,materiale:c.mat||null,tipo_condotta:c.tipo||null,colore:(c.col===''||c.col==null)?null:PCOL[+c.col]&&PCOL[+c.col][0],profondita_m:(c.prof===''||c.prof==null)?null:+c.prof,nota:c.note||null,stato:c.stato||null,verso:'dal primo all’ultimo punto'},geometry:{type:'LineString',coordinates:c.pts.map(function(p){return [p[1],p[0]]})}}}))};
   g.features=gua.map(guaFeat).concat(imps.map(impFeat)).concat(g.features);
   try{localStorage.setItem('lastbk',String(Date.now()))}catch(e){}
   var blob=new Blob([JSON.stringify(g)],{type:'application/geo+json'}),name='reti-taranto-'+new Date().toISOString().slice(0,10)+'.geojson';
@@ -1102,7 +1208,7 @@ function importGeo(g){
     if(G.type!=='LineString')return;
     var pts=G.coordinates.map(function(q){return [q[1],q[0]]}),key=JSON.stringify(pts);
     if(cond.some(function(c){return c.name===(pp.nome||'')&&JSON.stringify(c.pts)===key})){dup++;return}
-    var c={id:Date.now()+n,name:pp.nome||nextName(),pts:pts,dia:pp.diametro_mm==null?'':String(pp.diametro_mm),mat:pp.materiale||'',prof:pp.profondita_m==null?'':pp.profondita_m,note:pp.nota||'',stato:pp.stato||'',tipo:pp.tipo_condotta||''};
+    var c={id:Date.now()+n,name:pp.nome||nextName(),pts:pts,dia:pp.diametro_mm==null?'':String(pp.diametro_mm),mat:pp.materiale||'',prof:pp.profondita_m==null?'':pp.profondita_m,note:pp.nota||'',stato:pp.stato||'',tipo:pp.tipo_condotta||'',col:(function(){if(!pp.colore)return '';for(var i=0;i<PCOL.length;i++)if(PCOL[i][0]===pp.colore)return i;return ''})()};
     c.xz=mk(c.pts);cond.push(c);n++});
   save();recompute();dirty=true;
   toast('Ripristino: '+n+' condotte, '+np+' pozzetti, '+ni+' impianti, '+ng+' guasti aggiunti'+(dup?' · '+dup+' già presenti, saltati':''));
@@ -1157,12 +1263,13 @@ function renderArch(){
   [].forEach.call(L.querySelectorAll('.ai[data-i]'),function(r){r.onclick=function(){enter(false,+r.getAttribute('data-i'),r.getAttribute('data-k'))}});
   [].forEach.call(L.querySelectorAll('.ai.fold'),function(r){r.onclick=function(){var b=r.getAttribute('data-f');openF[b]=!openF[b];var y=L.scrollTop;renderArch();L.scrollTop=y}});
 }
-$('#go-map').onclick=function(){enter(false);setTimeout(backupNag,5000)};
+$('#go-map').onclick=function(){leaveAlc();enter(false);setTimeout(backupNag,5000)};
+$('#go-alc').onclick=enterAlc;$('#fab3').onclick=function(){setAlcAdd(!alcAdd)};
 $('#a-q').oninput=renderArch;
 $('#go-arch').onclick=function(){$('#a-q').value='';archTab='c';setView('arch')};
 $('#arch-back').onclick=function(){setView('hub')};
 function backToMenu(){
-  if(intro)return;select(null);
+  if(intro)return;select(null);leaveAlc();
   intro=true;document.body.classList.add('intro');introEl.style.display='flex';
   setView('hub');void introEl.offsetWidth;introEl.classList.remove('out');
   try{sessionStorage.removeItem('in')}catch(e){}
@@ -1170,7 +1277,7 @@ function backToMenu(){
 }
 function enter(skip,target,kind){
   var tc=(target&&!kind||kind==='c')?byId(target):null,ent=kind==='i'?imps.filter(function(o){return o.id===target})[0]:kind==='g'?gua.filter(function(o){return o.id===target})[0]:null,
-  home=tc?homeView([tc]):ent?(function(){var q=toXZ(ent.lat,ent.lon);return {x:q[0],z:q[1],d:Math.max(minDist(),kind==='i'?140:90)}})():(cond.length?homeView():{x:0,z:0,d:3600});
+  home=tc?homeView([tc]):ent?(function(){var q=toXZ(ent.lat,ent.lon);return {x:q[0],z:q[1],d:Math.max(minDist(),kind==='i'?140:90)}})():(LAY==='alc'?(alc.length?alcHome():{x:0,z:0,d:700}):cond.length?homeView():{x:0,z:0,d:3600});
   var el=$('#intro');
   function done(){intro=false;document.body.classList.remove('intro');el.style.display='none';el.classList.remove('out');syncTilt();dirty=true;if(tc)select(tc.id);if(ent){if(kind==='i')selectImp(ent.id);else selectGua(ent.id)}try{sessionStorage.setItem('in','1')}catch(e){}}
   if(skip){cam.tx=home.x;cam.tz=home.z;cam.dist=home.d;cam.yaw=0;cam.elev=1.5708;el.style.display='none';done();return}
@@ -1186,6 +1293,7 @@ function enter(skip,target,kind){
   })(t0);
   setTimeout(function(){el.style.display='none'},1900);
 }
+function alcHome(){var a=1e9,b=-1e9,c=1e9,d=-1e9;alc.forEach(function(m){var q=toXZ(m.lat,m.lon);a=Math.min(a,q[0]);b=Math.max(b,q[0]);c=Math.min(c,q[1]);d=Math.max(d,q[1])});return {x:(a+b)/2,z:(c+d)/2,d:Math.max(250,Math.max(b-a,d-c)*1.6)}}
 function homeView(list){
   var mnx=1e9,mxx=-1e9,mnz=1e9,mxz=-1e9;(list||cond).forEach(function(c){c.xz.forEach(function(p){mnx=Math.min(mnx,p[0]);mxx=Math.max(mxx,p[0]);mnz=Math.min(mnz,p[1]);mxz=Math.max(mxz,p[1])})});
   return {x:(mnx+mxx)/2,z:(mnz+mxz)/2,d:Math.max(500,Math.max(mxx-mnx,mxz-mnz)*1.6)};
@@ -1202,9 +1310,9 @@ kvGet('chi').catch(function(){return null}).then(function(C){var C2=null;try{C2=
   else{var n=0;try{n=+localStorage.getItem('cond_n')||0}catch(e){}if(n>0)toast('Attenzione: le condotte salvate non si trovano più')}
   try{if(sessionStorage.getItem('in')==='1')enter(true)}catch(e){}
   dirty=true});
+kvGet('alc').catch(function(){return null}).then(function(A){var A2=null;try{A2=JSON.parse(localStorage.getItem('alc_v1'))}catch(e){}if(!Array.isArray(A))A=null;if(!Array.isArray(A2))A2=null;alc=(A&&A2)?(A2.length>A.length?A2:A):(A||A2||[]);updateAlcSum();dirty=true});
 syncTilt();
-document.getElementById('leg').onclick=function(){setCM(CM==='len'?'imp':CM==='imp'?'dia':CM==='dia'?'stato':'len')};renderLeg();
-window.__t={get impScr(){return impScr},select:select,importGeo:importGeo,get gua(){return gua},selectGua:selectGua,get imps(){return imps},selectImp:selectImp,cam:cam,get cond(){return cond},get sel(){return sel},P:P,setBasis:setBasis,rayGround:rayGround,tap:tap,startDraw:startDraw,flyTo:flyTo,touch:function(){dirty=true}};
+window.__t={get alc(){return alc},enterAlc:enterAlc,leaveAlc:leaveAlc,importAlcText:importAlcText,tapAlc:tapAlc,setAlcAdd:setAlcAdd,get LAY(){return LAY},get impScr(){return impScr},select:select,importGeo:importGeo,get gua(){return gua},selectGua:selectGua,get imps(){return imps},selectImp:selectImp,cam:cam,get cond(){return cond},get sel(){return sel},P:P,setBasis:setBasis,rayGround:rayGround,tap:tap,startDraw:startDraw,flyTo:flyTo,touch:function(){dirty=true}};
 if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register('sw.js').catch(function(){});
 })();
 </script>
